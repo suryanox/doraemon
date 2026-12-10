@@ -1,0 +1,26 @@
+# Xcode & SwiftPM
+.build/
+.swiftpm/
+build/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+*.xcscmblueprint
+*.xccheckout
+*.moved-aside
+*.hmap
+*.ipa
+*.dSYM.zip
+*.dSYM
+*.xcodeproj/project.xcworkspace/xcuserdata/
+*.xcworkspace/xcuserdata/
+
+# Secrets & local overrides
+*.xcconfig
+!Config.template.xcconfig
+.env
+
+# macOS & Editor
+.DS_Store
+*.swp
+*~
