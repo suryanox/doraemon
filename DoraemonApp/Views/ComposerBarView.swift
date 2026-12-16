@@ -1,169 +1,103 @@
 import DoraemonDomain
 import SwiftUI
 
+/// The main text box: paste, type or dictate.
 struct ComposerBarView: View {
     @Bindable var viewModel: AssistantViewModel
-    var isFocused: FocusState<Bool>.Binding
+    @FocusState private var isFocused: Bool
 
     var body: some View {
-        VStack(spacing: 8) {
-            actionModeStrip
-
-            if viewModel.isExtractingURL {
-                HStack(spacing: 8) {
-                    ProgressView()
-                        .controlSize(.small)
-                    Text("Extracting URL context...")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    Spacer()
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 14) {
+                Text(viewModel.goal.inputLabel)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                Spacer()
+                if !viewModel.inputText.isEmpty {
+                    Button {
+                        viewModel.clearInput()
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundStyle(.secondary)
+                    }
+                    .accessibilityLabel("Clear text")
                 }
-                .padding(.horizontal, 16)
-            } else if let pending = viewModel.pendingAttachment {
-                pendingAttachmentBanner(pending)
-            }
-
-            HStack(alignment: .bottom, spacing: 8) {
                 Button {
                     viewModel.pasteFromClipboard()
                 } label: {
-                    Image(systemName: "doc.on.clipboard")
-                        .font(.system(size: 18, weight: .medium))
-                        .frame(width: 34, height: 34)
+                    Label("Paste", systemImage: "doc.on.clipboard")
+                        .font(.subheadline.weight(.semibold))
                 }
-                .accessibilityLabel("Paste from clipboard")
-
-                TextField(placeholderText, text: $viewModel.draftText, axis: .vertical)
-                    .lineLimit(1...6)
-                    .focused(isFocused)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 8)
-                    .background(
-                        .secondary.opacity(0.12),
-                        in: RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    )
-
-                Button {
-                    viewModel.openVoiceSession(captureMode: .promptAndAct)
-                } label: {
-                    Image(systemName: "mic.fill")
-                        .font(.system(size: 18, weight: .medium))
-                        .frame(width: 34, height: 34)
-                }
-                .accessibilityLabel("Voice prompt")
-
-                sendOrStopButton
             }
-            .padding(.horizontal, 12)
-            .padding(.bottom, 10)
+
+            ZStack(alignment: .topLeading) {
+                TextEditor(text: $viewModel.inputText)
+                    .focused($isFocused)
+                    .scrollContentBackground(.hidden)
+                    .frame(minHeight: 150)
+
+                if viewModel.inputText.isEmpty {
+                    Text(viewModel.goal.placeholder)
+                        .foregroundStyle(.tertiary)
+                        .padding(.top, 8)
+                        .padding(.leading, 5)
+                        .allowsHitTesting(false)
+                }
+            }
+
+            HStack {
+                Text(wordCountText)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Spacer()
+                DictateButton(
+                    isActive: viewModel.isDictating,
+                    level: viewModel.audioLevel
+                ) {
+                    isFocused = false
+                    viewModel.toggleDictation()
+                }
+            }
         }
-        .padding(.top, 8)
-        .background(.bar)
+        .padding(16)
+        .background(
+            Color(.secondarySystemGroupedBackground),
+            in: RoundedRectangle(cornerRadius: 20, style: .continuous)
+        )
+        .toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button("Done") { isFocused = false }
+            }
+        }
     }
 
-    private var actionModeStrip: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
+    private var wordCountText: String {
+        let count = viewModel.inputText.split(whereSeparator: \.isWhitespace).count
+        return count == 1 ? "1 word" : "\(count) words"
+    }
+}
+
+private struct DictateButton: View {
+    let isActive: Bool
+    let level: Double
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
             HStack(spacing: 8) {
-                ForEach(AssistantActionMode.allCases) { mode in
-                    let isSelected = viewModel.selectedActionMode == mode
-                    Button {
-                        viewModel.selectedActionMode = mode
-                        HapticFeedback.selection()
-                    } label: {
-                        Label(mode.displayName, systemImage: mode.systemImage)
-                            .font(.caption.weight(.semibold))
-                            .padding(.horizontal, 11)
-                            .padding(.vertical, 6)
-                            .foregroundStyle(isSelected ? Color.white : Color.primary)
-                            .background(
-                                isSelected ? Color.accentColor : Color.secondary.opacity(0.12),
-                                in: Capsule()
-                            )
-                    }
-                    .buttonStyle(.plain)
-                }
-
-                Button {
-                    viewModel.openVoiceSession(captureMode: .dictate)
-                } label: {
-                    Label("Dictate", systemImage: "waveform.and.mic")
-                        .font(.caption.weight(.semibold))
-                        .padding(.horizontal, 11)
-                        .padding(.vertical, 6)
-                        .foregroundStyle(Color.accentColor)
-                        .background(Color.accentColor.opacity(0.12), in: Capsule())
-                }
-                .buttonStyle(.plain)
+                Image(systemName: isActive ? "stop.fill" : "mic.fill")
+                Text(isActive ? "Listening…" : "Dictate")
             }
-            .padding(.horizontal, 12)
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(.white)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+            .background(isActive ? Color.doraemonRed : Color.doraemonBlue, in: Capsule())
+            .scaleEffect(isActive ? 1 + min(max(level, 0), 1) * 0.08 : 1)
+            .animation(.easeOut(duration: 0.1), value: level)
         }
-    }
-
-    private var placeholderText: String {
-        switch viewModel.selectedActionMode {
-        case .ask:
-            return "Ask Doraemon, paste a URL, or dictate..."
-        case .explain:
-            return "Text or URL to explain..."
-        case .summarize:
-            return "Text or URL to summarize..."
-        }
-    }
-
-    private func pendingAttachmentBanner(_ pending: AssistantAttachment) -> some View {
-        let fallbackTitle = pending.kind == .url ? "Attached URL" : "Attached Snippet"
-        return HStack(spacing: 8) {
-            Image(systemName: pending.kind == .url ? "link" : "doc.text")
-                .foregroundStyle(.tint)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(pending.title ?? fallbackTitle)
-                    .font(.caption.weight(.semibold))
-                    .lineLimit(1)
-                Text(pending.value)
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-            }
-            Spacer()
-            Button {
-                viewModel.removePendingAttachment()
-            } label: {
-                Image(systemName: "xmark.circle.fill")
-                    .foregroundStyle(.secondary)
-            }
-            .buttonStyle(.plain)
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .background(.secondary.opacity(0.1), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .padding(.horizontal, 12)
-    }
-
-    @ViewBuilder
-    private var sendOrStopButton: some View {
-        if viewModel.isGenerating {
-            Button {
-                viewModel.cancelGeneration()
-            } label: {
-                Image(systemName: "stop.circle.fill")
-                    .font(.system(size: 30))
-                    .foregroundStyle(.red)
-            }
-            .accessibilityLabel("Stop generating")
-        } else {
-            Button {
-                Task { await viewModel.sendCurrentInput() }
-            } label: {
-                Image(systemName: "arrow.up.circle.fill")
-                    .font(.system(size: 30))
-            }
-            .disabled(!canSend)
-            .accessibilityLabel("Send message")
-        }
-    }
-
-    private var canSend: Bool {
-        !viewModel.draftText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            || viewModel.pendingAttachment != nil
+        .buttonStyle(.plain)
+        .accessibilityLabel(isActive ? "Stop dictation" : "Start dictation")
     }
 }

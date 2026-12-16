@@ -1,134 +1,220 @@
 import DoraemonDomain
 import SwiftUI
-import UIKit
 
+/// The result card: streamed output plus versions, subject ideas, change notes and actions.
+/// (Named MessageBubbleView so the Xcode project file stays valid.)
 struct MessageBubbleView: View {
-    let message: ChatMessage
-    let isSpeaking: Bool
-    let onToggleSpeak: () -> Void
-    let onExplain: () -> Void
-    let onSummarize: () -> Void
-
-    private var isUser: Bool {
-        message.role == .user
-    }
+    @Bindable var viewModel: AssistantViewModel
+    @State private var showsChanges = true
 
     var body: some View {
-        HStack {
-            if isUser { Spacer(minLength: 40) }
+        let result = viewModel.parsedResult
 
-            VStack(alignment: .leading, spacing: 8) {
-                if !message.attachments.isEmpty {
-                    ForEach(message.attachments) { attachment in
-                        AttachmentBadgeView(attachment: attachment, isOnUserBubble: isUser)
-                    }
-                }
+        VStack(alignment: .leading, spacing: 14) {
+            header
 
-                if message.content.isEmpty && message.isStreaming {
-                    HStack(spacing: 6) {
-                        ProgressView()
-                            .controlSize(.small)
-                        Text("Thinking...")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                    }
-                } else {
-                    Text(message.content)
-                        .font(.body)
-                        .textSelection(.enabled)
-                }
-
-                if let error = message.errorDescription {
-                    Text(error)
-                        .font(.caption)
-                        .foregroundStyle(.red)
-                }
-
-                if !isUser && !message.isStreaming && !message.content.isEmpty {
-                    HStack(spacing: 14) {
-                        Button {
-                            UIPasteboard.general.string = message.content
-                            HapticFeedback.selection()
-                        } label: {
-                            Label("Copy", systemImage: "doc.on.doc")
-                                .font(.caption)
-                        }
-
-                        Button(action: onToggleSpeak) {
-                            Label(
-                                isSpeaking ? "Stop" : "Speak",
-                                systemImage: isSpeaking ? "speaker.slash.fill" : "speaker.wave.2.fill"
-                            )
-                            .font(.caption)
-                        }
-
-                        Button(action: onExplain) {
-                            Label("Explain", systemImage: "lightbulb")
-                                .font(.caption)
-                        }
-
-                        Button(action: onSummarize) {
-                            Label("Summarize", systemImage: "text.alignleft")
-                                .font(.caption)
-                        }
-                    }
+            if result.text.isEmpty && viewModel.isGenerating {
+                Text(viewModel.progressNote ?? "Working on it…")
                     .foregroundStyle(.secondary)
-                    .buttonStyle(.plain)
-                    .padding(.top, 2)
+            } else if result.hasVariants {
+                ForEach(result.variants) { variant in
+                    VariantCard(viewModel: viewModel, variant: variant)
+                }
+            } else if !result.text.isEmpty {
+                Text(result.text)
+                    .font(.body)
+                    .textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+
+            if !result.subjectIdeas.isEmpty {
+                subjectIdeas(result.subjectIdeas)
+            }
+
+            if let notes = result.changeNotes {
+                DisclosureGroup("What changed", isExpanded: $showsChanges) {
+                    Text(notes)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.top, 6)
+                }
+                .font(.subheadline.weight(.semibold))
+            }
+
+            if let error = viewModel.errorMessage {
+                Label(error, systemImage: "exclamationmark.triangle.fill")
+                    .font(.footnote)
+                    .foregroundStyle(.red)
+            }
+
+            if !viewModel.isGenerating && !result.text.isEmpty {
+                actions(for: result)
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            Color(.secondarySystemGroupedBackground),
+            in: RoundedRectangle(cornerRadius: 20, style: .continuous)
+        )
+        .transition(.opacity.combined(with: .move(edge: .bottom)))
+    }
+
+    private var header: some View {
+        HStack {
+            Label("Result", systemImage: "sparkles")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Color.doraemonBlue)
+            Spacer()
+            if viewModel.isGenerating {
+                ProgressView().controlSize(.small)
+            }
+        }
+    }
+
+    private func subjectIdeas(_ ideas: [String]) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("SUBJECT IDEAS")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .tracking(0.6)
+
+            ForEach(ideas, id: \.self) { idea in
+                let key = "subject-\(idea)"
+                Button {
+                    viewModel.copy(idea, key: key)
+                } label: {
+                    HStack {
+                        Text(idea)
+                            .font(.subheadline)
+                            .multilineTextAlignment(.leading)
+                        Spacer(minLength: 8)
+                        Image(systemName: viewModel.copiedKey == key ? "checkmark" : "doc.on.doc")
+                            .font(.caption)
+                            .foregroundStyle(Color.doraemonBlue)
+                    }
+                    .padding(10)
+                    .background(
+                        Color(.tertiarySystemGroupedBackground),
+                        in: RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    )
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func actions(for result: WorkbenchResult) -> some View {
+        if result.hasVariants {
+            Button {
+                viewModel.run()
+            } label: {
+                ResultActionLabel(title: "Try again", icon: "arrow.clockwise")
+            }
+            .buttonStyle(.plain)
+        } else {
+            HStack(spacing: 8) {
+                Button {
+                    viewModel.copy(result.text, key: "main")
+                } label: {
+                    ResultActionLabel(
+                        title: viewModel.copiedKey == "main" ? "Copied" : "Copy",
+                        icon: viewModel.copiedKey == "main" ? "checkmark" : "doc.on.doc"
+                    )
+                }
+
+                ShareLink(item: result.text) {
+                    ResultActionLabel(title: "Share", icon: "square.and.arrow.up")
+                }
+
+                Button {
+                    viewModel.refine(with: result.text)
+                } label: {
+                    ResultActionLabel(title: "Refine", icon: "arrow.uturn.up")
+                }
+
+                Button {
+                    viewModel.run()
+                } label: {
+                    ResultActionLabel(title: "Retry", icon: "arrow.clockwise")
                 }
             }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 10)
-            .foregroundStyle(isUser ? Color.white : Color.primary)
-            .background(
-                isUser ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.thinMaterial),
-                in: RoundedRectangle(cornerRadius: 18, style: .continuous)
-            )
-
-            if !isUser { Spacer(minLength: 32) }
+            .buttonStyle(.plain)
         }
     }
 }
 
-private struct AttachmentBadgeView: View {
-    let attachment: AssistantAttachment
-    let isOnUserBubble: Bool
+// MARK: - Version card
+
+private struct VariantCard: View {
+    @Bindable var viewModel: AssistantViewModel
+    let variant: WorkbenchVariant
+
+    private var key: String { "variant-\(variant.number)" }
 
     var body: some View {
-        HStack(spacing: 8) {
-            Image(systemName: iconName)
-                .font(.caption.weight(.semibold))
-            VStack(alignment: .leading, spacing: 1) {
-                Text(attachment.title ?? titleLabel)
-                    .font(.caption.weight(.semibold))
-                    .lineLimit(1)
-                Text(attachment.value)
-                    .font(.caption2)
-                    .lineLimit(1)
-                    .opacity(0.85)
+        VStack(alignment: .leading, spacing: 10) {
+            Text(variant.label.uppercased())
+                .font(.caption.weight(.bold))
+                .foregroundStyle(Color.doraemonBlue)
+                .tracking(0.6)
+
+            Text(variant.text)
+                .font(.body)
+                .textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+            if !viewModel.isGenerating {
+                HStack(spacing: 8) {
+                    Button {
+                        viewModel.copy(variant.text, key: key)
+                    } label: {
+                        ResultActionLabel(
+                            title: viewModel.copiedKey == key ? "Copied" : "Copy",
+                            icon: viewModel.copiedKey == key ? "checkmark" : "doc.on.doc"
+                        )
+                    }
+
+                    ShareLink(item: variant.text) {
+                        ResultActionLabel(title: "Share", icon: "square.and.arrow.up")
+                    }
+
+                    Button {
+                        viewModel.refine(with: variant.text)
+                    } label: {
+                        ResultActionLabel(title: "Refine", icon: "arrow.uturn.up")
+                    }
+                }
+                .buttonStyle(.plain)
             }
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 6)
+        .padding(14)
         .background(
-            isOnUserBubble ? Color.white.opacity(0.18) : Color.secondary.opacity(0.12),
-            in: RoundedRectangle(cornerRadius: 10, style: .continuous)
+            Color(.tertiarySystemGroupedBackground),
+            in: RoundedRectangle(cornerRadius: 14, style: .continuous)
         )
     }
+}
 
-    private var iconName: String {
-        switch attachment.kind {
-        case .url: return "link"
-        case .pastedText: return "doc.on.clipboard"
-        case .sharedText: return "square.and.arrow.up"
-        }
-    }
+private struct ResultActionLabel: View {
+    let title: String
+    let icon: String
 
-    private var titleLabel: String {
-        switch attachment.kind {
-        case .url: return "URL"
-        case .pastedText: return "Pasted Text"
-        case .sharedText: return "Shared Content"
+    var body: some View {
+        VStack(spacing: 4) {
+            Image(systemName: icon)
+                .font(.body.weight(.semibold))
+            Text(title)
+                .font(.caption.weight(.semibold))
         }
+        .foregroundStyle(Color.doraemonBlue)
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 10)
+        .background(
+            Color.doraemonBlue.opacity(0.12),
+            in: RoundedRectangle(cornerRadius: 12, style: .continuous)
+        )
     }
 }

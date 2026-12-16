@@ -6,401 +6,371 @@ import Foundation
 import Observation
 import UIKit
 
+/// Drives the Doraemon workbench: text in, tick some boxes, get polished text out.
 @MainActor
 @Observable
 final class AssistantViewModel {
-    var conversationSummaries: [ConversationSummary] = []
-    var activeConversation: Conversation
-    var draftText: String = ""
-    var pendingAttachment: AssistantAttachment?
-    var selectedActionMode: AssistantActionMode = .ask
-    var isGenerating: Bool = false
-    var isExtractingURL: Bool = false
+    private(set) var goal: WorkbenchGoal = .polish
+    var inputText: String = ""
+    var extraInstruction: String = ""
+    var translationLanguage: WorkbenchLanguage?
+    var format: WorkbenchFormat?
+    private(set) var selectedOptions: Set<WorkbenchOption> = [.fixGrammar]
+
+    private(set) var resultText: String = ""
+    private(set) var isGenerating: Bool = false
+    private(set) var progressNote: String?
+    private(set) var copiedKey: String?
+    private(set) var isDictating: Bool = false
+    private(set) var audioLevel: Double = 0
     var errorMessage: String?
-    var providerAvailabilityNote: String?
+    var providerNote: String?
 
-    var isVoiceSheetPresented: Bool = false
-    var voiceCaptureMode: VoiceCaptureMode = .promptAndAct
-    var autoSpeakVoiceReplies: Bool = true
-    var isQuickDockExpanded: Bool = false
+    /// Options that were ticked when the current result was requested, used to parse it.
+    private var lastRunOptions: Set<WorkbenchOption> = []
 
-    private(set) var speechInputState: SpeechInputState = .idle
-    private(set) var liveVoiceTranscript: String = ""
-    private(set) var liveAudioLevel: Double = 0
-    private(set) var speechOutputState: SpeechOutputState = .idle
-
-    var configuration: AIProviderConfiguration
-
-    private let conversationStore: any ConversationStore
     private let settingsStore: SettingsAndHandoffStore
-    private let keychainStore: any KeychainStore
     private let aiRegistry: AIServiceRegistry
     private let urlExtractor: any URLContentExtractor
-    let speechInput: any SpeechInputService
-    let speechOutput: any SpeechOutputService
+    private let speechInput: any SpeechInputService
 
     private var generationTask: Task<Void, Never>?
+    private var textBeforeDictation: String = ""
+    private var isCapturingTranscript = false
+    private var hasSeenActiveSpeechState = false
 
     init(
-        conversationStore: any ConversationStore,
         settingsStore: SettingsAndHandoffStore,
-        keychainStore: any KeychainStore,
         aiRegistry: AIServiceRegistry,
         urlExtractor: any URLContentExtractor,
-        speechInput: any SpeechInputService,
-        speechOutput: any SpeechOutputService
+        speechInput: any SpeechInputService
     ) {
-        self.conversationStore = conversationStore
         self.settingsStore = settingsStore
-        self.keychainStore = keychainStore
         self.aiRegistry = aiRegistry
         self.urlExtractor = urlExtractor
         self.speechInput = speechInput
-        self.speechOutput = speechOutput
-        self.configuration = settingsStore.loadConfiguration()
-        self.activeConversation = Conversation()
 
-        bindSpeechCallbacks()
-        loadInitialState()
-    }
-
-    private func bindSpeechCallbacks() {
         speechInput.onUpdate = { [weak self] in
-            guard let self else { return }
-            self.speechInputState = self.speechInput.state
-            self.liveVoiceTranscript = self.speechInput.transcript
-            self.liveAudioLevel = self.speechInput.audioLevel
-        }
-
-        speechOutput.onStateChange = { [weak self] newState in
-            self?.speechOutputState = newState
+            self?.handleSpeechUpdate()
         }
     }
 
-    func loadInitialState() {
-        refreshSummaries()
-        if let mostRecent = conversationSummaries.first,
-           let loaded = try? conversationStore.fetchConversation(id: mostRecent.id) {
-            activeConversation = loaded
-        }
-        Task {
-            await refreshProviderAvailability()
-        }
+    // MARK: - State
+
+    var canRun: Bool {
+        !isGenerating && !inputText.trimmed.isEmpty
     }
 
-    func refreshSummaries() {
-        do {
-            conversationSummaries = try conversationStore.fetchConversationSummaries()
-        } catch {
-            errorMessage = "Could not load conversation history: \(error.localizedDescription)"
-        }
+    /// The model output split into text, versions, change notes and subject ideas.
+    var parsedResult: WorkbenchResult {
+        WorkbenchResultParser.parse(resultText, options: lastRunOptions)
     }
 
-    func refreshProviderAvailability() async {
-        configuration = settingsStore.loadConfiguration()
-        let service = aiRegistry.service(for: configuration.kind)
-        providerAvailabilityNote = await service.unavailabilityReason
+    func setGoal(_ newGoal: WorkbenchGoal) {
+        goal = newGoal
+        selectedOptions = selectedOptions.filter { $0.isAvailable(for: newGoal) }
+        if newGoal == .email { format = nil }
     }
 
-    func startNewConversation() {
-        cancelGeneration()
-        speechOutput.stop()
-        activeConversation = Conversation()
-        draftText = ""
-        pendingAttachment = nil
-        selectedActionMode = .ask
+    func toggle(_ option: WorkbenchOption) {
+        selectedOptions = WorkbenchOption.toggled(option, in: selectedOptions)
+        HapticFeedback.selection()
+    }
+
+    func clearInput() {
+        if isDictating { stopDictation() }
+        inputText = ""
+        resultText = ""
         errorMessage = nil
         HapticFeedback.selection()
     }
 
-    func selectConversation(id: UUID) {
-        cancelGeneration()
-        speechOutput.stop()
-        do {
-            if let loaded = try conversationStore.fetchConversation(id: id) {
-                activeConversation = loaded
-                errorMessage = nil
-                HapticFeedback.selection()
-            }
-        } catch {
-            errorMessage = "Could not open conversation: \(error.localizedDescription)"
-        }
+    func refreshProviderNote() async {
+        let configuration = settingsStore.loadConfiguration()
+        providerNote = await aiRegistry.service(for: configuration.kind).unavailabilityReason
     }
 
-    func deleteConversations(at offsets: IndexSet) {
-        for index in offsets {
-            guard conversationSummaries.indices.contains(index) else { continue }
-            let targetID = conversationSummaries[index].id
-            try? conversationStore.deleteConversation(id: targetID)
-            if activeConversation.id == targetID {
-                activeConversation = Conversation()
-            }
-        }
-        refreshSummaries()
-    }
+    // MARK: - Running
 
-    func pasteFromClipboard(actionMode: AssistantActionMode? = nil) {
+    func run() {
+        guard canRun else { return }
+        if isDictating { stopDictation() }
+
+        generationTask?.cancel()
         errorMessage = nil
-
-        if let clipboardURL = UIPasteboard.general.url,
-           let scheme = clipboardURL.scheme?.lowercased(),
-           scheme == "http" || scheme == "https" {
-            HapticFeedback.impact(.light)
-            attachAndOptionallyAct(url: clipboardURL, actionMode: actionMode)
-            return
-        }
-
-        guard let pasted = UIPasteboard.general.string?.trimmingCharacters(in: .whitespacesAndNewlines),
-              !pasted.isEmpty else {
-            errorMessage = "Clipboard is empty."
-            HapticFeedback.notification(.warning)
-            return
-        }
-
-        HapticFeedback.impact(.light)
-
-        if let detectedURL = TextInputClassifier.detectedFirstURL(in: pasted),
-           pasted == detectedURL.absoluteString {
-            attachAndOptionallyAct(url: detectedURL, actionMode: actionMode)
-            return
-        }
-
-        if pasted.count > 220 || pasted.contains("\n") || actionMode != nil {
-            pendingAttachment = AssistantAttachment(kind: .pastedText, value: pasted)
-            if let actionMode {
-                Task { await sendCurrentInput(mode: actionMode) }
-            }
-        } else {
-            draftText = draftText.isEmpty ? pasted : "\(draftText)\n\(pasted)"
-        }
-    }
-
-    func attachURL(_ url: URL) async {
-        isExtractingURL = true
-        defer { isExtractingURL = false }
-
-        let extracted = await urlExtractor.extractContent(from: url)
-        pendingAttachment = AssistantAttachment(
-            kind: .url,
-            value: url.absoluteString,
-            title: extracted.title,
-            extractedContext: extracted.textSnippet
-        )
-    }
-
-    func removePendingAttachment() {
-        pendingAttachment = nil
-        HapticFeedback.selection()
-    }
-
-    func sendPromptPreset(_ text: String) {
-        draftText = text
-        selectedActionMode = .ask
-        Task {
-            await sendCurrentInput(mode: .ask)
-        }
-    }
-
-    func runFollowUpAction(_ mode: AssistantActionMode, on message: ChatMessage) {
-        let content = message.content.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !content.isEmpty else { return }
-        draftText = ActionPromptBuilder.buildPrompt(
-            mode: mode,
-            userText: content,
-            attachments: []
-        )
-        Task {
-            await sendCurrentInput(mode: .ask)
-        }
-    }
-
-    func sendCurrentInput(
-        mode: AssistantActionMode? = nil,
-        speakReplyWhenDone: Bool = false
-    ) async {
-        let activeMode = mode ?? selectedActionMode
-        let trimmedText = draftText.trimmingCharacters(in: .whitespacesAndNewlines)
-        let attachments = await resolveAttachmentsForSubmission(trimmedText: trimmedText)
-        guard !trimmedText.isEmpty || !attachments.isEmpty else { return }
-
-        cancelGeneration()
-        speechOutput.stop()
-        errorMessage = nil
-
-        let promptBody = ActionPromptBuilder.buildPrompt(
-            mode: activeMode,
-            userText: trimmedText,
-            attachments: attachments
-        )
-        guard !promptBody.isEmpty else { return }
-
-        if activeConversation.messages.isEmpty {
-            activeConversation.title = TextInputClassifier.suggestedTitle(from: promptBody)
-        }
-
-        let userMessage = ChatMessage(role: .user, content: promptBody, attachments: attachments)
-        let assistantID = UUID()
-        let assistantMessage = ChatMessage(id: assistantID, role: .assistant, content: "", isStreaming: true)
-
-        activeConversation.messages.append(userMessage)
-        activeConversation.messages.append(assistantMessage)
-        activeConversation.updatedAt = Date()
-
-        draftText = ""
-        pendingAttachment = nil
-        selectedActionMode = .ask
+        resultText = ""
+        progressNote = nil
+        copiedKey = nil
         isGenerating = true
+        lastRunOptions = selectedOptions
         HapticFeedback.impact(.medium)
-        persistActiveConversation()
 
-        configuration = settingsStore.loadConfiguration()
-        let service = aiRegistry.service(for: configuration.kind)
-        let requestMessages = Array(activeConversation.messages.dropLast())
+        let request = WorkbenchRequest(
+            goal: goal,
+            text: inputText,
+            options: selectedOptions,
+            extraInstruction: extraInstruction,
+            translateTo: translationLanguage,
+            format: format
+        )
+        let base = settingsStore.loadConfiguration()
+        let service = aiRegistry.service(for: base.kind)
 
         generationTask = Task {
-            await streamAssistantReply(
-                using: service,
-                requestMessages: requestMessages,
-                assistantMessageID: assistantID,
-                speakReplyWhenDone: speakReplyWhenDone
-            )
+            await execute(request: request, service: service, base: base)
         }
     }
 
-    func cancelGeneration() {
+    func stop() {
         generationTask?.cancel()
         generationTask = nil
-        if let lastIndex = activeConversation.messages.indices.last,
-           activeConversation.messages[lastIndex].isStreaming {
-            activeConversation.messages[lastIndex].isStreaming = false
-            persistActiveConversation()
-        }
         isGenerating = false
+        progressNote = nil
+        HapticFeedback.impact(.light)
     }
 
-    private func attachAndOptionallyAct(url: URL, actionMode: AssistantActionMode?) {
-        Task {
-            await attachURL(url)
-            if let actionMode {
-                await sendCurrentInput(mode: actionMode)
-            }
-        }
-    }
-
-    private func resolveAttachmentsForSubmission(trimmedText: String) async -> [AssistantAttachment] {
-        if let pendingAttachment {
-            return [pendingAttachment]
-        }
-        if let detectedURL = TextInputClassifier.detectedFirstURL(in: trimmedText),
-           trimmedText == detectedURL.absoluteString {
-            let extracted = await urlExtractor.extractContent(from: detectedURL)
-            return [
-                AssistantAttachment(
-                    kind: .url,
-                    value: detectedURL.absoluteString,
-                    title: extracted.title,
-                    extractedContext: extracted.textSnippet
-                )
-            ]
-        }
-        return []
-    }
-
-    private func streamAssistantReply(
-        using service: any AIService,
-        requestMessages: [ChatMessage],
-        assistantMessageID: UUID,
-        speakReplyWhenDone: Bool
+    private func execute(
+        request: WorkbenchRequest,
+        service: any AIService,
+        base: AIProviderConfiguration
     ) async {
-        var accumulated = ""
+        let configuration = WorkbenchPromptBuilder.configuration(from: base)
+
         do {
-            for try await delta in service.streamReply(for: requestMessages, configuration: configuration) {
-                if Task.isCancelled { break }
-                accumulated.append(delta)
-                updateAssistantMessage(id: assistantMessageID, content: accumulated, isStreaming: true, error: nil)
+            var effective = request
+            if WorkbenchChunker.needsCondensing(request) {
+                effective.text = try await condense(
+                    request.text,
+                    service: service,
+                    configuration: configuration
+                )
+            }
+            progressNote = nil
+
+            let messages = WorkbenchPromptBuilder.messages(for: effective)
+            for try await delta in service.streamReply(for: messages, configuration: configuration) {
+                if Task.isCancelled { return }
+                resultText.append(delta)
             }
 
-            let finalContent = accumulated.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                ? "No response text was returned."
-                : accumulated
-            updateAssistantMessage(id: assistantMessageID, content: finalContent, isStreaming: false, error: nil)
+            resultText = resultText.trimmed
             isGenerating = false
-            persistActiveConversation()
-            HapticFeedback.notification(.success)
-
-            if speakReplyWhenDone {
-                speechOutput.speak(finalContent, messageID: assistantMessageID)
+            if resultText.isEmpty {
+                errorMessage = "The model returned nothing. Try again."
+                HapticFeedback.notification(.warning)
+            } else {
+                HapticFeedback.notification(.success)
             }
         } catch {
-            let message = error.localizedDescription
-            let contentToKeep = accumulated.isEmpty ? "Unable to complete response." : accumulated
-            updateAssistantMessage(
-                id: assistantMessageID,
-                content: contentToKeep,
-                isStreaming: false,
-                error: message
-            )
-            errorMessage = message
+            progressNote = nil
             isGenerating = false
-            persistActiveConversation()
+            if error is CancellationError { return }
+            if let serviceError = error as? AIServiceError, serviceError == .cancelled { return }
+            errorMessage = error.localizedDescription
             HapticFeedback.notification(.error)
         }
     }
 
-    private func updateAssistantMessage(
-        id: UUID,
-        content: String,
-        isStreaming: Bool,
-        error: String?
-    ) {
-        guard let index = activeConversation.messages.firstIndex(where: { $0.id == id }) else {
-            return
+    /// Summarises very long text in pieces so it fits the on-device model's context window.
+    private func condense(
+        _ text: String,
+        service: any AIService,
+        configuration: AIProviderConfiguration
+    ) async throws -> String {
+        let chunks = WorkbenchChunker.chunks(from: text)
+        var partials: [String] = []
+
+        for (index, chunk) in chunks.enumerated() {
+            try Task.checkCancellation()
+            progressNote = "Reading part \(index + 1) of \(chunks.count)…"
+            let chunkRequest = WorkbenchRequest(goal: .polish, text: chunk, options: [.summarize])
+            let reply = try await service.generateReply(
+                for: WorkbenchPromptBuilder.messages(for: chunkRequest),
+                configuration: configuration
+            )
+            partials.append(reply.trimmed)
         }
-        activeConversation.messages[index].content = content
-        activeConversation.messages[index].isStreaming = isStreaming
-        activeConversation.messages[index].errorDescription = error
-        activeConversation.updatedAt = Date()
+        return partials.joined(separator: "\n\n")
     }
 
-    private func persistActiveConversation() {
-        do {
-            try conversationStore.saveConversation(activeConversation)
-            refreshSummaries()
-        } catch {
-            errorMessage = "Could not save conversation: \(error.localizedDescription)"
+    // MARK: - Result actions
+
+    func copy(_ text: String, key: String) {
+        guard !text.isEmpty else { return }
+        UIPasteboard.general.string = text
+        copiedKey = key
+        HapticFeedback.notification(.success)
+        Task {
+            try? await Task.sleep(nanoseconds: 1_600_000_000)
+            if copiedKey == key { copiedKey = nil }
+        }
+    }
+
+    /// Moves a result back into the input box so another round of options can be applied.
+    func refine(with text: String) {
+        guard !text.isEmpty else { return }
+        inputText = text
+        resultText = ""
+        errorMessage = nil
+        setGoal(.polish)
+        HapticFeedback.selection()
+    }
+
+    // MARK: - Input helpers
+
+    func pasteFromClipboard() {
+        guard let pasted = UIPasteboard.general.string?.trimmed, !pasted.isEmpty else {
+            errorMessage = "Clipboard is empty."
+            HapticFeedback.notification(.warning)
+            return
+        }
+        errorMessage = nil
+        inputText = inputText.trimmed.isEmpty ? pasted : inputText + "\n" + pasted
+        HapticFeedback.impact(.light)
+    }
+
+    // MARK: - Dictation
+
+    func toggleDictation() {
+        if isDictating {
+            stopDictation()
+        } else {
+            startDictation()
+        }
+    }
+
+    private func startDictation() {
+        errorMessage = nil
+        textBeforeDictation = inputText
+        isCapturingTranscript = true
+        hasSeenActiveSpeechState = false
+        HapticFeedback.impact(.medium)
+
+        Task {
+            do {
+                try await speechInput.startListening()
+            } catch {
+                isCapturingTranscript = false
+                isDictating = false
+                errorMessage = error.localizedDescription
+                HapticFeedback.notification(.error)
+            }
+        }
+    }
+
+    private func stopDictation() {
+        speechInput.stopListening()
+        HapticFeedback.impact(.light)
+    }
+
+    private func handleSpeechUpdate() {
+        let state = speechInput.state
+        audioLevel = speechInput.audioLevel
+        isDictating = state == .listening || state == .requestingPermission
+
+        guard isCapturingTranscript else { return }
+
+        if state.isActive { hasSeenActiveSpeechState = true }
+
+        let spoken = speechInput.transcript.trimmed
+        if !spoken.isEmpty {
+            inputText = Self.merge(base: textBeforeDictation, spoken: spoken)
+        }
+
+        switch state {
+        case .idle:
+            if hasSeenActiveSpeechState { isCapturingTranscript = false }
+        case .failed(let message):
+            isCapturingTranscript = false
+            errorMessage = message
+        default:
+            break
+        }
+    }
+
+    private static func merge(base: String, spoken: String) -> String {
+        guard !base.isEmpty else { return spoken }
+        let separator = base.hasSuffix(" ") || base.hasSuffix("\n") ? "" : " "
+        return base + separator + spoken
+    }
+
+    // MARK: - Entry points (Share sheet, Control Center, Shortcuts, Action Button)
+
+    func handleQuickAction(_ action: QuickActionRequest) {
+        switch action {
+        case .ask(let text):
+            if let text, !text.trimmed.isEmpty {
+                inputText = text
+            }
+        case .dictate, .voiceSession:
+            if !isDictating { startDictation() }
+        case .summarizeClipboard:
+            if loadClipboardReplacingInput() {
+                selectedOptions = [.summarize]
+                run()
+            }
+        case .explainClipboard:
+            if loadClipboardReplacingInput() {
+                selectedOptions = [.simplify]
+                run()
+            }
+        case .summarizeURL(let url):
+            Task { await loadAndSummarize(url) }
         }
     }
 
     func consumePendingHandoffIfNeeded() {
-        guard let payload = settingsStore.consumePendingHandoff() else {
+        guard let payload = settingsStore.consumePendingHandoff() else { return }
+
+        if let url = payload.url {
+            Task { await loadAndSummarize(url) }
             return
         }
+        if let text = payload.text?.trimmed, !text.isEmpty {
+            setGoal(.polish)
+            inputText = text
+            resultText = ""
+        }
+    }
 
-        startNewConversation()
+    private func resetOutputStyle() {
+        translationLanguage = nil
+        format = nil
+        extraInstruction = ""
+    }
 
-        if let sharedURL = payload.url {
-            Task {
-                await attachURL(sharedURL)
-                draftText = payload.text ?? ""
-                await sendCurrentInput(mode: .summarize)
-            }
+    private func loadClipboardReplacingInput() -> Bool {
+        guard let pasted = UIPasteboard.general.string?.trimmed, !pasted.isEmpty else {
+            errorMessage = "Clipboard is empty."
+            HapticFeedback.notification(.warning)
+            return false
+        }
+        setGoal(.polish)
+        resetOutputStyle()
+        inputText = pasted
+        return true
+    }
+
+    private func loadAndSummarize(_ url: URL) async {
+        let extracted = await urlExtractor.extractContent(from: url)
+        guard extracted.fetchedSuccessfully else {
+            inputText = url.absoluteString
+            errorMessage = "Couldn't read that page. Paste the article text instead."
             return
         }
+        setGoal(.polish)
+        resetOutputStyle()
+        inputText = [extracted.title, extracted.textSnippet]
+            .compactMap { $0 }
+            .filter { !$0.isEmpty }
+            .joined(separator: "\n\n")
+        selectedOptions = [.summarize]
+        run()
+    }
+}
 
-        if let sharedText = payload.text?.trimmingCharacters(in: .whitespacesAndNewlines),
-           !sharedText.isEmpty {
-            if let detectedURL = TextInputClassifier.detectedFirstURL(in: sharedText),
-               sharedText == detectedURL.absoluteString {
-                Task {
-                    await attachURL(detectedURL)
-                    await sendCurrentInput(mode: .summarize)
-                }
-            } else {
-                pendingAttachment = AssistantAttachment(kind: .sharedText, value: sharedText)
-                Task {
-                    await sendCurrentInput(mode: .summarize)
-                }
-            }
-        }
+private extension String {
+    var trimmed: String {
+        trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }
