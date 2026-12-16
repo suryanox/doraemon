@@ -431,26 +431,8 @@ public enum WorkbenchPromptBuilder {
         return lines.joined(separator: "\n")
     }
 
-    public static func messages(for request: WorkbenchRequest) -> [ChatMessage] {
-        [ChatMessage(role: .user, content: userPrompt(for: request))]
-    }
-
-    /// Writing tasks need faithful output, so the system prompt is replaced and temperature is capped.
-    /// A customised system prompt from Settings is kept as standing preferences.
-    public static func configuration(from base: AIProviderConfiguration) -> AIProviderConfiguration {
-        var configuration = base
-        var prompt = systemPrompt
-
-        let custom = base.systemPrompt.trimmingCharacters(in: .whitespacesAndNewlines)
-        let builtIn = AIProviderConfiguration.defaultSystemPrompt.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !custom.isEmpty, custom != builtIn {
-            prompt += "\n\nStanding preferences from the user:\n\(custom)"
-        }
-
-        configuration.systemPrompt = prompt
-        configuration.temperature = min(base.temperature, 0.4)
-        return configuration
-    }
+    /// Writing tasks need faithful output, so generation stays close to the source.
+    public static let temperature = 0.3
 }
 
 // MARK: - Result parsing

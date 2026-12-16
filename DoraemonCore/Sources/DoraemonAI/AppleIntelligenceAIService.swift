@@ -5,17 +5,9 @@ import Foundation
 import FoundationModels
 #endif
 
-/// On-device Apple Intelligence provider powered by FoundationModels on iOS 26+.
+/// Apple's free on-device model (FoundationModels, iOS 26+).
 public final class AppleIntelligenceAIService: AIService, Sendable {
-    public let providerKind: AssistantProviderKind = .appleIntelligence
-
     public init() {}
-
-    public var isAvailable: Bool {
-        get async {
-            await unavailabilityReason == nil
-        }
-    }
 
     public var unavailabilityReason: String? {
         get async {
@@ -31,29 +23,31 @@ public final class AppleIntelligenceAIService: AIService, Sendable {
                     case .appleIntelligenceNotEnabled:
                         return "Apple Intelligence is turned off in Settings."
                     case .modelNotReady:
-                        return "On-device Apple Intelligence model is still preparing."
+                        return "The on-device model is still preparing."
                     @unknown default:
                         return "Apple Intelligence is currently unavailable."
                     }
                 }
             } else {
-                return "Apple Intelligence Foundation Models requires iOS 26 or later."
+                return "Apple Intelligence requires iOS 26 or later."
             }
             #else
-            return "FoundationModels framework is not available on this platform."
+            return "The FoundationModels framework is not available on this platform."
             #endif
         }
     }
 
     public func streamReply(
-        for messages: [ChatMessage],
-        configuration: AIProviderConfiguration
+        prompt: String,
+        instructions: String,
+        temperature: Double
     ) -> AsyncThrowingStream<String, Error> {
         AsyncThrowingStream { continuation in
             let task = Task {
                 await self.performStream(
-                    messages: messages,
-                    configuration: configuration,
+                    prompt: prompt,
+                    instructions: instructions,
+                    temperature: temperature,
                     continuation: continuation
                 )
             }
@@ -64,10 +58,17 @@ public final class AppleIntelligenceAIService: AIService, Sendable {
     }
 
     private func performStream(
-        messages: [ChatMessage],
-        configuration: AIProviderConfiguration,
+        prompt: String,
+        instructions: String,
+        temperature: Double,
         continuation: AsyncThrowingStream<String, Error>.Continuation
     ) async {
+        let trimmedPrompt = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedPrompt.isEmpty else {
+            continuation.finish(throwing: AIServiceError.emptyPrompt)
+            return
+        }
+
         #if canImport(FoundationModels)
         if #available(iOS 26.0, macOS 26.0, *) {
             guard SystemLanguageModel.default.isAvailable else {
@@ -76,26 +77,12 @@ public final class AppleIntelligenceAIService: AIService, Sendable {
                 return
             }
 
-            let transcriptMessages = PromptFormatter.buildConversationTranscript(
-                messages: messages,
-                systemPrompt: configuration.systemPrompt
-            )
-            guard !transcriptMessages.isEmpty else {
-                continuation.finish(throwing: AIServiceError.emptyConversation)
-                return
-            }
-
-            let session = LanguageModelSession(
-                model: .default,
-                instructions: configuration.systemPrompt
-            )
-            let promptText = Self.composePrompt(from: transcriptMessages)
-            let options = GenerationOptions(temperature: configuration.temperature)
+            let session = LanguageModelSession(model: .default, instructions: instructions)
+            let options = GenerationOptions(temperature: temperature)
 
             do {
                 var emittedCharacterCount = 0
-                let responseStream = session.streamResponse(to: promptText, options: options)
-                for try await snapshot in responseStream {
+                for try await snapshot in session.streamResponse(to: trimmedPrompt, options: options) {
                     if Task.isCancelled {
                         continuation.finish(throwing: AIServiceError.cancelled)
                         return
@@ -111,24 +98,11 @@ public final class AppleIntelligenceAIService: AIService, Sendable {
             } catch is CancellationError {
                 continuation.finish(throwing: AIServiceError.cancelled)
             } catch {
-                continuation.finish(throwing: AIServiceError.networkFailure(error.localizedDescription))
+                continuation.finish(throwing: AIServiceError.generationFailed(error.localizedDescription))
             }
             return
         }
         #endif
-        continuation.finish(throwing: AIServiceError.providerUnavailable(
-            "Apple Intelligence requires iOS 26 or later."
-        ))
-    }
-
-    private static func composePrompt(from messages: [PromptFormatter.FormattedMessage]) -> String {
-        let nonSystem = messages.filter { $0.role != .system }
-        if nonSystem.count == 1, let only = nonSystem.first {
-            return only.text
-        }
-        return nonSystem.map { message in
-            let speaker = message.role == .user ? "User" : "Assistant"
-            return "\(speaker): \(message.text)"
-        }.joined(separator: "\n\n")
+        continuation.finish(throwing: AIServiceError.providerUnavailable("Apple Intelligence requires iOS 26 or later."))
     }
 }

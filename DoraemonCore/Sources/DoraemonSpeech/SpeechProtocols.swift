@@ -17,17 +17,6 @@ public enum SpeechInputState: Sendable, Equatable {
     }
 }
 
-public enum SpeechOutputState: Sendable, Equatable {
-    case idle
-    case speaking(messageID: UUID?)
-    case paused(messageID: UUID?)
-
-    public var isSpeaking: Bool {
-        if case .speaking = self { return true }
-        return false
-    }
-}
-
 public enum SpeechServiceError: Error, LocalizedError, Sendable, Equatable {
     case speechPermissionDenied
     case microphonePermissionDenied
@@ -57,15 +46,4 @@ public protocol SpeechInputService: AnyObject {
 
     func startListening() async throws
     func stopListening()
-}
-
-@MainActor
-public protocol SpeechOutputService: AnyObject {
-    var state: SpeechOutputState { get }
-    var onStateChange: (@MainActor (SpeechOutputState) -> Void)? { get set }
-
-    func speak(_ text: String, messageID: UUID?)
-    func pause()
-    func resume()
-    func stop()
 }

@@ -120,18 +120,6 @@ final class WorkbenchTests: XCTestCase {
         XCTAssertTrue(WorkbenchRequest(text: "hello").isRunnable)
     }
 
-    func testConfigurationKeepsCustomPreferencesAndCapsTemperature() {
-        var base = AIProviderConfiguration()
-        base.systemPrompt = "Always use British spelling."
-        base.temperature = 0.9
-
-        let configuration = WorkbenchPromptBuilder.configuration(from: base)
-
-        XCTAssertTrue(configuration.systemPrompt.contains("Always use British spelling."))
-        XCTAssertTrue(configuration.systemPrompt.contains("precise writing assistant"))
-        XCTAssertEqual(configuration.temperature, 0.4, accuracy: 0.0001)
-    }
-
     // MARK: - Result parsing
 
     func testParsesThreeVersions() {

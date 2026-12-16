@@ -1,17 +1,13 @@
 import DoraemonDomain
 import Foundation
 
-/// Deterministic offline AI provider for UI development, previews, and automated tests.
+/// Offline stand-in for the on-device model, for trying the UI where Apple Intelligence isn't available
+/// (such as the simulator) and for tests. It echoes the source text and follows Doraemon's output formats.
 public final class MockAIService: AIService, Sendable {
-    public let providerKind: AssistantProviderKind = .mock
     private let simulatedDelayNanoseconds: UInt64
 
     public init(simulatedDelayNanoseconds: UInt64 = 18_000_000) {
         self.simulatedDelayNanoseconds = simulatedDelayNanoseconds
-    }
-
-    public var isAvailable: Bool {
-        get async { true }
     }
 
     public var unavailabilityReason: String? {
@@ -19,18 +15,20 @@ public final class MockAIService: AIService, Sendable {
     }
 
     public func streamReply(
-        for messages: [ChatMessage],
-        configuration: AIProviderConfiguration
+        prompt: String,
+        instructions: String,
+        temperature: Double
     ) -> AsyncThrowingStream<String, Error> {
         AsyncThrowingStream { continuation in
             let task = Task {
-                guard let lastUserMessage = messages.last(where: { $0.role == .user }) else {
-                    continuation.finish(throwing: AIServiceError.emptyConversation)
+                guard !prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                    continuation.finish(throwing: AIServiceError.emptyPrompt)
                     return
                 }
 
-                let response = Self.buildDeterministicReply(for: lastUserMessage)
-                let tokens = response.split(separator: " ", omittingEmptySubsequences: false).map { String($0) + " " }
+                let tokens = Self.demoReply(for: prompt)
+                    .split(separator: " ", omittingEmptySubsequences: false)
+                    .map { String($0) + " " }
 
                 for token in tokens {
                     if Task.isCancelled {
@@ -51,54 +49,42 @@ public final class MockAIService: AIService, Sendable {
         }
     }
 
-    public static func buildDeterministicReply(for message: ChatMessage) -> String {
-        if let urlAttachment = message.attachments.first(where: { $0.kind == .url }) {
-            let titleLine = urlAttachment.title.map { "Title: \($0)\n" } ?? ""
-            let preview = urlAttachment.extractedContext ?? "URL submitted without fetched body."
-            return """
-            Summary for \(urlAttachment.value)
-            \(titleLine)Key points from extracted context:
-            - \(preview.prefix(240))
-            - Ask follow-up questions about architecture, takeaways, or specific sections.
-            """
+    /// Builds a placeholder reply in whatever format the prompt asked for.
+    public static func demoReply(for prompt: String) -> String {
+        let source = sourceText(in: prompt)
+
+        if let labels = versionLabels(in: prompt) {
+            return labels.enumerated()
+                .map { "Option \($0.offset + 1): \($0.element)\n[Demo] \(source)" }
+                .joined(separator: "\n\n")
         }
 
-        if let pasted = message.attachments.first(where: { $0.kind == .pastedText || $0.kind == .sharedText }) {
-            let wordCount = pasted.value.split(whereSeparator: \.isWhitespace).count
-            let summaryTail = message.content.isEmpty
-                ? "Here is a structured breakdown of the content you shared."
-                : "Addressing your question: \(message.content)"
-            return "Received \(wordCount) words of attached text. \(summaryTail)"
+        var reply = "[Demo] \(source)"
+        if prompt.contains("Subject ideas:") {
+            reply += "\n\nSubject ideas:\n1. Quick update\n2. A note for you\n3. Following up"
         }
-
-        return """
-        Offline Demo response for: "\(message.content)". \
-        Switch to Apple Intelligence (iOS 26+) or configure an OpenAI-compatible API key in Settings \
-        for live model responses.
-        """
-    }
-}
-
-/// Resolves the active `AIService` implementation for a chosen provider kind.
-public final class AIServiceRegistry: Sendable {
-    private let services: [AssistantProviderKind: any AIService]
-
-    public init(services: [AssistantProviderKind: any AIService]) {
-        self.services = services
+        if prompt.contains("What changed:") {
+            reply += "\n\nWhat changed:\n- Demo mode makes no real edits."
+        }
+        return reply
     }
 
-    public static func makeDefault(apiKeyProvider: @escaping @Sendable () -> String?) -> AIServiceRegistry {
-        let apple = AppleIntelligenceAIService()
-        let openAI = OpenAICompatibleAIService(apiKeyProvider: apiKeyProvider)
-        let mock = MockAIService()
-        return AIServiceRegistry(services: [
-            .appleIntelligence: apple,
-            .openAICompatible: openAI,
-            .mock: mock
-        ])
+    /// The text between the closing pair of triple quotes that Doraemon's prompts end with.
+    private static func sourceText(in prompt: String) -> String {
+        let parts = prompt.components(separatedBy: "\"\"\"")
+        guard parts.count >= 3 else { return prompt.trimmingCharacters(in: .whitespacesAndNewlines) }
+        return parts[parts.count - 2].trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    public func service(for kind: AssistantProviderKind) -> any AIService {
-        services[kind] ?? MockAIService()
+    private static func versionLabels(in prompt: String) -> [String]? {
+        guard prompt.contains("\"Option 1: ") else { return nil }
+        return (1...3).map { number in
+            let marker = "\"Option \(number): "
+            guard let start = prompt.range(of: marker)?.upperBound,
+                  let end = prompt[start...].firstIndex(of: "\"") else {
+                return "Version \(number)"
+            }
+            return String(prompt[start..<end])
+        }
     }
 }
