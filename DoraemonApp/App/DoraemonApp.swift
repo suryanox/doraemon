@@ -9,14 +9,11 @@ struct DoraemonApp: App {
     @Environment(\.scenePhase) private var scenePhase
 
     @State private var assistantViewModel: AssistantViewModel
-    @State private var settingsViewModel: SettingsViewModel
 
     init() {
         let settingsStore = SettingsAndHandoffStore()
-        let keychainStore = SecurityKeychainStore()
-        let aiRegistry = AIServiceRegistry.makeDefault {
-            try? keychainStore.readString(for: SettingsAndHandoffStore.apiKeyAccount)
-        }
+        // Doraemon uses only Apple's on-device model, so no API key is ever needed.
+        let aiRegistry = AIServiceRegistry.makeDefault { nil }
 
         let assistantVM = AssistantViewModel(
             settingsStore: settingsStore,
@@ -24,14 +21,8 @@ struct DoraemonApp: App {
             urlExtractor: URLSessionURLContentExtractor(),
             speechInput: AppleSpeechInputService()
         )
-        let settingsVM = SettingsViewModel(
-            settingsStore: settingsStore,
-            keychainStore: keychainStore,
-            aiRegistry: aiRegistry
-        )
 
         _assistantViewModel = State(initialValue: assistantVM)
-        _settingsViewModel = State(initialValue: settingsVM)
 
         QuickActionBridge.shared.onAction = { action in
             assistantVM.handleQuickAction(action)
@@ -40,23 +31,20 @@ struct DoraemonApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RootView(
-                viewModel: assistantViewModel,
-                settingsViewModel: settingsViewModel
-            )
-            .onOpenURL { url in
-                if let action = QuickActionURLCodec.decode(url) {
-                    assistantViewModel.handleQuickAction(action)
+            RootView(viewModel: assistantViewModel)
+                .onOpenURL { url in
+                    if let action = QuickActionURLCodec.decode(url) {
+                        assistantViewModel.handleQuickAction(action)
+                    }
                 }
-            }
-            .onAppear {
-                processPendingExternalTriggers()
-            }
-            .onChange(of: scenePhase) { _, newPhase in
-                if newPhase == .active {
+                .onAppear {
                     processPendingExternalTriggers()
                 }
-            }
+                .onChange(of: scenePhase) { _, newPhase in
+                    if newPhase == .active {
+                        processPendingExternalTriggers()
+                    }
+                }
         }
     }
 

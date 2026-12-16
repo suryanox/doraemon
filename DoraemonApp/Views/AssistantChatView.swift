@@ -10,19 +10,15 @@ extension Color {
 /// Doraemon's single workbench screen. (The type keeps its old name so the Xcode project file stays valid.)
 struct AssistantChatView: View {
     @Bindable var viewModel: AssistantViewModel
-    let openSettings: () -> Void
-    let useOfflineDemo: () -> Void
 
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(spacing: 20) {
-                    if let note = viewModel.providerNote {
-                        ProviderBanner(
-                            message: note,
-                            openSettings: openSettings,
-                            useOfflineDemo: useOfflineDemo
-                        )
+                    if viewModel.isOfflineDemo {
+                        DemoBanner { viewModel.setOfflineDemo(false) }
+                    } else if let note = viewModel.providerNote {
+                        UnavailableBanner(message: note) { viewModel.setOfflineDemo(true) }
                     }
 
                     GoalPicker(
@@ -54,14 +50,6 @@ struct AssistantChatView: View {
         .background(Color(.systemGroupedBackground))
         .navigationTitle("Doraemon")
         .navigationBarTitleDisplayMode(.large)
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button(action: openSettings) {
-                    Image(systemName: "gearshape")
-                }
-                .accessibilityLabel("Settings")
-            }
-        }
         .safeAreaInset(edge: .bottom) {
             RunBar(viewModel: viewModel)
         }
@@ -321,11 +309,11 @@ private struct RunBar: View {
     }
 }
 
-// MARK: - Provider banner
+// MARK: - Provider banners
 
-private struct ProviderBanner: View {
+/// Shown when Apple Intelligence isn't available, e.g. in the simulator.
+private struct UnavailableBanner: View {
     let message: String
-    let openSettings: () -> Void
     let useOfflineDemo: () -> Void
 
     var body: some View {
@@ -333,15 +321,29 @@ private struct ProviderBanner: View {
             Label(message, systemImage: "exclamationmark.triangle.fill")
                 .font(.subheadline)
                 .foregroundStyle(.orange)
-            HStack(spacing: 12) {
-                Button("Settings", action: openSettings)
-                Button("Use offline demo", action: useOfflineDemo)
-            }
-            .font(.subheadline.weight(.semibold))
+            Button("Try the offline demo", action: useOfflineDemo)
+                .font(.subheadline.weight(.semibold))
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+}
+
+private struct DemoBanner: View {
+    let turnOff: () -> Void
+
+    var body: some View {
+        HStack {
+            Label("Offline demo: replies are placeholders", systemImage: "testtube.2")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+            Spacer()
+            Button("Turn off", action: turnOff)
+                .font(.subheadline.weight(.semibold))
+        }
+        .padding(14)
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 }
 

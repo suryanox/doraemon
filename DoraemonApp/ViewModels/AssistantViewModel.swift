@@ -26,6 +26,10 @@ final class AssistantViewModel {
     var errorMessage: String?
     var providerNote: String?
 
+    /// Canned replies for trying the screens where Apple Intelligence isn't available (e.g. the simulator).
+    /// Not saved: it resets every launch.
+    private(set) var isOfflineDemo = false
+
     /// Options that were ticked when the current result was requested, used to parse it.
     private var lastRunOptions: Set<WorkbenchOption> = []
 
@@ -86,8 +90,23 @@ final class AssistantViewModel {
     }
 
     func refreshProviderNote() async {
-        let configuration = settingsStore.loadConfiguration()
-        providerNote = await aiRegistry.service(for: configuration.kind).unavailabilityReason
+        providerNote = await aiRegistry.service(for: providerKind).unavailabilityReason
+    }
+
+    func setOfflineDemo(_ enabled: Bool) {
+        isOfflineDemo = enabled
+        Task { await refreshProviderNote() }
+    }
+
+    /// Doraemon only uses Apple's on-device model, except in the optional offline demo.
+    private var providerKind: AssistantProviderKind {
+        isOfflineDemo ? .mock : .appleIntelligence
+    }
+
+    private func currentConfiguration() -> AIProviderConfiguration {
+        var configuration = settingsStore.loadConfiguration()
+        configuration.kind = providerKind
+        return configuration
     }
 
     // MARK: - Running
@@ -113,7 +132,7 @@ final class AssistantViewModel {
             translateTo: translationLanguage,
             format: format
         )
-        let base = settingsStore.loadConfiguration()
+        let base = currentConfiguration()
         let service = aiRegistry.service(for: base.kind)
 
         generationTask = Task {
