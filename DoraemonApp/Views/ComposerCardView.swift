@@ -2,8 +2,8 @@ import DoraemonDomain
 import SwiftUI
 
 /// The main text box: paste, type or dictate.
-struct ComposerBarView: View {
-    @Bindable var viewModel: AssistantViewModel
+struct ComposerCardView: View {
+    @Bindable var viewModel: WorkbenchViewModel
     @FocusState private var isFocused: Bool
 
     var body: some View {
@@ -60,10 +60,7 @@ struct ComposerBarView: View {
             }
         }
         .padding(16)
-        .background(
-            Color(.secondarySystemGroupedBackground),
-            in: RoundedRectangle(cornerRadius: 20, style: .continuous)
-        )
+        .doraemonCard()
         .toolbar {
             ToolbarItemGroup(placement: .keyboard) {
                 Spacer()

@@ -12,29 +12,29 @@ final class QuickActionBridge {
         if let onAction {
             onAction(action)
         } else {
-            SettingsAndHandoffStore().savePendingQuickAction(action)
+            HandoffStore().savePendingQuickAction(action)
         }
     }
 }
 
-struct AskDoraemonIntent: AppIntent {
-    static let title: LocalizedStringResource = "Ask Doraemon"
-    static let description = IntentDescription("Opens Doraemon ready for a question or prompt.")
+struct OpenDoraemonIntent: AppIntent {
+    static let title: LocalizedStringResource = "Open Doraemon"
+    static let description = IntentDescription("Opens Doraemon, optionally with text already in the box.")
     static let openAppWhenRun: Bool = true
 
-    @Parameter(title: "Prompt")
-    var prompt: String?
+    @Parameter(title: "Text")
+    var text: String?
 
     @MainActor
     func perform() async throws -> some IntentResult {
-        QuickActionBridge.shared.dispatch(.ask(initialText: prompt))
+        QuickActionBridge.shared.dispatch(.open(initialText: text))
         return .result()
     }
 }
 
 struct SummarizeClipboardIntent: AppIntent {
     static let title: LocalizedStringResource = "Summarize Clipboard with Doraemon"
-    static let description = IntentDescription("Opens Doraemon and summarizes the text or URL on your clipboard.")
+    static let description = IntentDescription("Opens Doraemon and summarizes the text on your clipboard.")
     static let openAppWhenRun: Bool = true
 
     @MainActor
@@ -45,8 +45,8 @@ struct SummarizeClipboardIntent: AppIntent {
 }
 
 struct ExplainClipboardIntent: AppIntent {
-    static let title: LocalizedStringResource = "Explain Clipboard with Doraemon"
-    static let description = IntentDescription("Opens Doraemon and explains the text or URL on your clipboard.")
+    static let title: LocalizedStringResource = "Simplify Clipboard with Doraemon"
+    static let description = IntentDescription("Opens Doraemon and rewrites the text on your clipboard in simple words.")
     static let openAppWhenRun: Bool = true
 
     @MainActor
@@ -58,7 +58,7 @@ struct ExplainClipboardIntent: AppIntent {
 
 struct DictateToDoraemonIntent: AppIntent {
     static let title: LocalizedStringResource = "Dictate to Doraemon"
-    static let description = IntentDescription("Opens Doraemon in dictation mode to capture spoken text or prompts.")
+    static let description = IntentDescription("Opens Doraemon and starts listening.")
     static let openAppWhenRun: Bool = true
 
     @MainActor
@@ -68,21 +68,9 @@ struct DictateToDoraemonIntent: AppIntent {
     }
 }
 
-struct StartVoiceSessionIntent: AppIntent {
-    static let title: LocalizedStringResource = "Talk to Doraemon"
-    static let description = IntentDescription("Opens Doraemon directly into conversational voice prompt mode.")
-    static let openAppWhenRun: Bool = true
-
-    @MainActor
-    func perform() async throws -> some IntentResult {
-        QuickActionBridge.shared.dispatch(.voiceSession)
-        return .result()
-    }
-}
-
 struct SummarizeURLIntent: AppIntent {
     static let title: LocalizedStringResource = "Summarize URL with Doraemon"
-    static let description = IntentDescription("Opens Doraemon to summarize and explain a web page URL.")
+    static let description = IntentDescription("Opens Doraemon and summarizes a web page.")
     static let openAppWhenRun: Bool = true
 
     @Parameter(title: "URL")
@@ -98,13 +86,21 @@ struct SummarizeURLIntent: AppIntent {
 struct DoraemonShortcutsProvider: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(
-            intent: AskDoraemonIntent(),
+            intent: OpenDoraemonIntent(),
             phrases: [
-                "Ask \(.applicationName)",
                 "Open \(.applicationName)"
             ],
-            shortTitle: "Ask Doraemon",
+            shortTitle: "Open Doraemon",
             systemImageName: "sparkles"
+        )
+        AppShortcut(
+            intent: DictateToDoraemonIntent(),
+            phrases: [
+                "Dictate to \(.applicationName)",
+                "Dictate with \(.applicationName)"
+            ],
+            shortTitle: "Dictate",
+            systemImageName: "waveform.and.mic"
         )
         AppShortcut(
             intent: SummarizeClipboardIntent(),
@@ -118,29 +114,11 @@ struct DoraemonShortcutsProvider: AppShortcutsProvider {
         AppShortcut(
             intent: ExplainClipboardIntent(),
             phrases: [
-                "Explain clipboard with \(.applicationName)",
-                "Explain in \(.applicationName)"
+                "Simplify clipboard with \(.applicationName)",
+                "Simplify in \(.applicationName)"
             ],
-            shortTitle: "Explain Clipboard",
+            shortTitle: "Simplify Clipboard",
             systemImageName: "lightbulb"
-        )
-        AppShortcut(
-            intent: DictateToDoraemonIntent(),
-            phrases: [
-                "Dictate to \(.applicationName)",
-                "Dictate with \(.applicationName)"
-            ],
-            shortTitle: "Dictate",
-            systemImageName: "waveform.and.mic"
-        )
-        AppShortcut(
-            intent: StartVoiceSessionIntent(),
-            phrases: [
-                "Talk to \(.applicationName)",
-                "Voice ask \(.applicationName)"
-            ],
-            shortTitle: "Voice Ask",
-            systemImageName: "mic.fill"
         )
     }
 }

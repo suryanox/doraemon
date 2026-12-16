@@ -1,23 +1,37 @@
 import DoraemonDomain
 import SwiftUI
 
+// MARK: - Style
+
 extension Color {
     static let doraemonBlue = Color(red: 0.0, green: 0.58, blue: 0.86)
     static let doraemonDeepBlue = Color(red: 0.0, green: 0.44, blue: 0.78)
     static let doraemonRed = Color(red: 0.90, green: 0.18, blue: 0.20)
 }
 
-/// Doraemon's single workbench screen. (The type keeps its old name so the Xcode project file stays valid.)
-struct AssistantChatView: View {
-    @Bindable var viewModel: AssistantViewModel
+extension View {
+    /// The rounded card surface used throughout the app.
+    func doraemonCard(cornerRadius: CGFloat = 20) -> some View {
+        background(
+            Color(.secondarySystemGroupedBackground),
+            in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        )
+    }
+}
+
+// MARK: - Screen
+
+/// Doraemon's single screen: pick a mode, add text, tick what you want done, press the button.
+struct WorkbenchView: View {
+    @Bindable var viewModel: WorkbenchViewModel
 
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                VStack(spacing: 20) {
+                VStack(spacing: 18) {
                     if viewModel.isOfflineDemo {
                         DemoBanner { viewModel.setOfflineDemo(false) }
-                    } else if let note = viewModel.providerNote {
+                    } else if let note = viewModel.unavailabilityNote {
                         UnavailableBanner(message: note) { viewModel.setOfflineDemo(true) }
                     }
 
@@ -27,16 +41,16 @@ struct AssistantChatView: View {
                             set: { viewModel.setGoal($0) }
                         )
                     )
-                    ComposerBarView(viewModel: viewModel)
+                    ComposerCardView(viewModel: viewModel)
                     OptionsPanel(viewModel: viewModel)
 
                     if viewModel.isGenerating || !viewModel.resultText.isEmpty || viewModel.errorMessage != nil {
-                        MessageBubbleView(viewModel: viewModel)
+                        ResultCardView(viewModel: viewModel)
                             .id("result")
                     }
                 }
                 .padding(.horizontal, 16)
-                .padding(.top, 8)
+                .padding(.top, 12)
                 .padding(.bottom, 24)
             }
             .scrollDismissesKeyboard(.interactively)
@@ -48,18 +62,17 @@ struct AssistantChatView: View {
             }
         }
         .background(Color(.systemGroupedBackground))
-        .navigationTitle("Doraemon")
-        .navigationBarTitleDisplayMode(.large)
+        .toolbar(.hidden, for: .navigationBar)
         .safeAreaInset(edge: .bottom) {
             RunBar(viewModel: viewModel)
         }
         .task {
-            await viewModel.refreshProviderNote()
+            await viewModel.refreshAvailability()
         }
     }
 }
 
-// MARK: - Goal picker
+// MARK: - Mode picker
 
 private struct GoalPicker: View {
     @Binding var selection: WorkbenchGoal
@@ -98,58 +111,86 @@ private struct GoalPicker: View {
 // MARK: - Options (the checkboxes)
 
 private struct OptionsPanel: View {
-    @Bindable var viewModel: AssistantViewModel
+    @Bindable var viewModel: WorkbenchViewModel
+    @State private var showsMore = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
-            ForEach(WorkbenchOptionGroup.allCases) { group in
-                let options = group.options(for: viewModel.goal)
-                if !options.isEmpty {
-                    VStack(alignment: .leading, spacing: 10) {
-                        SectionLabel(text: group.title)
-                        FlowLayout(spacing: 8) {
-                            ForEach(options) { option in
-                                OptionChip(
-                                    option: option,
-                                    isOn: viewModel.selectedOptions.contains(option)
-                                ) {
-                                    viewModel.toggle(option)
-                                }
-                            }
-                        }
-                    }
-                }
+            ForEach(WorkbenchOptionGroup.allCases.filter { $0 != .extras }) { group in
+                OptionGroupRow(group: group, viewModel: viewModel)
             }
 
-            OutputPickers(viewModel: viewModel)
+            Divider()
 
-            VStack(alignment: .leading, spacing: 10) {
-                SectionLabel(text: "Anything else?")
-                TextField(
-                    "e.g. mention I'm free on Friday",
-                    text: $viewModel.extraInstruction,
-                    axis: .vertical
-                )
-                .lineLimit(1...3)
-                .padding(12)
-                .background(
-                    Color(.tertiarySystemGroupedBackground),
-                    in: RoundedRectangle(cornerRadius: 12, style: .continuous)
-                )
+            moreOptionsHeader
+
+            if showsMore {
+                OptionGroupRow(group: .extras, viewModel: viewModel)
+                OutputPickers(viewModel: viewModel)
+                AnythingElseField(text: $viewModel.extraInstruction)
             }
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            Color(.secondarySystemGroupedBackground),
-            in: RoundedRectangle(cornerRadius: 20, style: .continuous)
-        )
+        .doraemonCard()
+    }
+
+    private var moreOptionsHeader: some View {
+        Button {
+            withAnimation(.snappy) { showsMore.toggle() }
+            HapticFeedback.selection()
+        } label: {
+            HStack(spacing: 8) {
+                Text("More options")
+                    .font(.subheadline.weight(.semibold))
+                if viewModel.moreOptionsActiveCount > 0 {
+                    Text("\(viewModel.moreOptionsActiveCount)")
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 2)
+                        .background(Color.doraemonBlue, in: Capsule())
+                }
+                Spacer()
+                Image(systemName: "chevron.down")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .rotationEffect(.degrees(showsMore ? 180 : 0))
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(showsMore ? "Hide more options" : "Show more options")
+    }
+}
+
+private struct OptionGroupRow: View {
+    let group: WorkbenchOptionGroup
+    @Bindable var viewModel: WorkbenchViewModel
+
+    var body: some View {
+        let options = group.options(for: viewModel.goal)
+        if !options.isEmpty {
+            VStack(alignment: .leading, spacing: 10) {
+                SectionLabel(text: group.title)
+                FlowLayout(spacing: 8) {
+                    ForEach(options) { option in
+                        OptionChip(
+                            option: option,
+                            isOn: viewModel.selectedOptions.contains(option)
+                        ) {
+                            viewModel.toggle(option)
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
 /// Translate-to and format-for menus.
 private struct OutputPickers: View {
-    @Bindable var viewModel: AssistantViewModel
+    @Bindable var viewModel: WorkbenchViewModel
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -194,32 +235,20 @@ private struct OutputPickers: View {
     }
 }
 
-private struct PickerPill: View {
-    let icon: String
-    let title: String
-    let isOn: Bool
+private struct AnythingElseField: View {
+    @Binding var text: String
 
     var body: some View {
-        HStack(spacing: 6) {
-            Image(systemName: icon)
-            Text(title)
-            Image(systemName: "chevron.up.chevron.down")
-                .font(.caption2)
+        VStack(alignment: .leading, spacing: 10) {
+            SectionLabel(text: "Anything else?")
+            TextField("e.g. mention I'm free on Friday", text: $text, axis: .vertical)
+                .lineLimit(1...3)
+                .padding(12)
+                .background(
+                    Color(.tertiarySystemGroupedBackground),
+                    in: RoundedRectangle(cornerRadius: 12, style: .continuous)
+                )
         }
-        .font(.subheadline.weight(.medium))
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .foregroundStyle(isOn ? Color.doraemonBlue : Color.primary)
-        .background(
-            isOn ? Color.doraemonBlue.opacity(0.14) : Color(.tertiarySystemGroupedBackground),
-            in: Capsule()
-        )
-        .overlay(
-            Capsule().strokeBorder(
-                isOn ? Color.doraemonBlue.opacity(0.5) : Color.clear,
-                lineWidth: 1
-            )
-        )
     }
 }
 
@@ -234,17 +263,12 @@ private struct SectionLabel: View {
     }
 }
 
-private struct OptionChip: View {
-    let option: WorkbenchOption
+/// Shared pill look for checkbox chips and menu pickers.
+private struct PillBackground: ViewModifier {
     let isOn: Bool
-    let action: () -> Void
 
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 6) {
-                Image(systemName: isOn ? "checkmark.square.fill" : "square")
-                Text(option.title)
-            }
+    func body(content: Content) -> some View {
+        content
             .font(.subheadline.weight(.medium))
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
@@ -259,6 +283,21 @@ private struct OptionChip: View {
                     lineWidth: 1
                 )
             )
+    }
+}
+
+private struct OptionChip: View {
+    let option: WorkbenchOption
+    let isOn: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 6) {
+                Image(systemName: isOn ? "checkmark.square.fill" : "square")
+                Text(option.title)
+            }
+            .modifier(PillBackground(isOn: isOn))
         }
         .buttonStyle(.plain)
         .animation(.snappy(duration: 0.18), value: isOn)
@@ -266,10 +305,26 @@ private struct OptionChip: View {
     }
 }
 
+private struct PickerPill: View {
+    let icon: String
+    let title: String
+    let isOn: Bool
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Image(systemName: icon)
+            Text(title)
+            Image(systemName: "chevron.up.chevron.down")
+                .font(.caption2)
+        }
+        .modifier(PillBackground(isOn: isOn))
+    }
+}
+
 // MARK: - Run bar
 
 private struct RunBar: View {
-    @Bindable var viewModel: AssistantViewModel
+    @Bindable var viewModel: WorkbenchViewModel
 
     private var isEnabled: Bool {
         viewModel.isGenerating || viewModel.canRun
@@ -309,7 +364,7 @@ private struct RunBar: View {
     }
 }
 
-// MARK: - Provider banners
+// MARK: - Banners
 
 /// Shown when Apple Intelligence isn't available, e.g. in the simulator.
 private struct UnavailableBanner: View {
@@ -343,7 +398,7 @@ private struct DemoBanner: View {
                 .font(.subheadline.weight(.semibold))
         }
         .padding(14)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .doraemonCard(cornerRadius: 16)
     }
 }
 

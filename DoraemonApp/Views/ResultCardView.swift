@@ -2,9 +2,8 @@ import DoraemonDomain
 import SwiftUI
 
 /// The result card: streamed output plus versions, subject ideas, change notes and actions.
-/// (Named MessageBubbleView so the Xcode project file stays valid.)
-struct MessageBubbleView: View {
-    @Bindable var viewModel: AssistantViewModel
+struct ResultCardView: View {
+    @Bindable var viewModel: WorkbenchViewModel
     @State private var showsChanges = true
 
     var body: some View {
@@ -54,10 +53,7 @@ struct MessageBubbleView: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            Color(.secondarySystemGroupedBackground),
-            in: RoundedRectangle(cornerRadius: 20, style: .continuous)
-        )
+        .doraemonCard()
         .transition(.opacity.combined(with: .move(edge: .bottom)))
     }
 
@@ -149,7 +145,7 @@ struct MessageBubbleView: View {
 // MARK: - Version card
 
 private struct VariantCard: View {
-    @Bindable var viewModel: AssistantViewModel
+    @Bindable var viewModel: WorkbenchViewModel
     let variant: WorkbenchVariant
 
     private var key: String { "variant-\(variant.number)" }

@@ -17,8 +17,8 @@ final class ShareViewController: UIViewController {
             guard let self else { return }
             let payload = await Self.extractPayload(from: extensionContext)
             if let payload {
-                SettingsAndHandoffStore().savePendingHandoff(payload)
-                if let url = QuickActionURLCodec.url(for: .ask(initialText: nil)) {
+                HandoffStore().savePendingHandoff(payload)
+                if let url = QuickActionURLCodec.url(for: .open(initialText: nil)) {
                     _ = self.openHostURL(url)
                 }
             }

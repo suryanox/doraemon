@@ -9,16 +9,10 @@
 /* Begin PBXBuildFile section */
 		E3B819C436D0F629EE848792 /* DoraemonApp.swift in Sources/Resources */ = {isa = PBXBuildFile; fileRef = 0C53EF6660C2E4242A70580C /* DoraemonApp.swift */; };
 		DA1E53AEA3481C5C4454AE4A /* HapticFeedback.swift in Sources/Resources */ = {isa = PBXBuildFile; fileRef = 62B7210D2A3D1C1DBF56BE9E /* HapticFeedback.swift */; };
-		443185D3E304CE69B99C974C /* AssistantViewModel.swift in Sources/Resources */ = {isa = PBXBuildFile; fileRef = 3C71E5B47A1AFF91CE79EB29 /* AssistantViewModel.swift */; };
-		5336A527E6B3F151CF781354 /* AssistantViewModel+VoiceAndActions.swift in Sources/Resources */ = {isa = PBXBuildFile; fileRef = DFF0431FE21C26EA47D46C08 /* AssistantViewModel+VoiceAndActions.swift */; };
-		4DB937913841B94A8F418164 /* SettingsViewModel.swift in Sources/Resources */ = {isa = PBXBuildFile; fileRef = 54D95A510DA34F9B4DCDEA08 /* SettingsViewModel.swift */; };
-		2CD6DE815A693EF27CE54035 /* RootView.swift in Sources/Resources */ = {isa = PBXBuildFile; fileRef = 99C533DC503BBA905A476DB2 /* RootView.swift */; };
-		18422DCB4526106ACCCAC36B /* AssistantChatView.swift in Sources/Resources */ = {isa = PBXBuildFile; fileRef = 0E78C4E8539C0023A9D75266 /* AssistantChatView.swift */; };
-		8C13B48FF652189E034A7DC6 /* MessageBubbleView.swift in Sources/Resources */ = {isa = PBXBuildFile; fileRef = 819A014534CF514E05B06732 /* MessageBubbleView.swift */; };
-		64E831617CADFA6F2078ED60 /* ComposerBarView.swift in Sources/Resources */ = {isa = PBXBuildFile; fileRef = 195CFDACC253CBCC25E67B9E /* ComposerBarView.swift */; };
-		215B836BB5FE70ADC4A10C5C /* FloatingPocketOrb.swift in Sources/Resources */ = {isa = PBXBuildFile; fileRef = EB1722652B34FED3D1431724 /* FloatingPocketOrb.swift */; };
-		C87AE86EFF443AE23E926B62 /* VoiceAssistantSheet.swift in Sources/Resources */ = {isa = PBXBuildFile; fileRef = 05F6393E633A0622AA85922E /* VoiceAssistantSheet.swift */; };
-		EAEF9DF1064DE5824BE37C27 /* SettingsView.swift in Sources/Resources */ = {isa = PBXBuildFile; fileRef = DC0FB88870F0C6E139266079 /* SettingsView.swift */; };
+		443185D3E304CE69B99C974C /* WorkbenchViewModel.swift in Sources/Resources */ = {isa = PBXBuildFile; fileRef = 3C71E5B47A1AFF91CE79EB29 /* WorkbenchViewModel.swift */; };
+		18422DCB4526106ACCCAC36B /* WorkbenchView.swift in Sources/Resources */ = {isa = PBXBuildFile; fileRef = 0E78C4E8539C0023A9D75266 /* WorkbenchView.swift */; };
+		8C13B48FF652189E034A7DC6 /* ResultCardView.swift in Sources/Resources */ = {isa = PBXBuildFile; fileRef = 819A014534CF514E05B06732 /* ResultCardView.swift */; };
+		64E831617CADFA6F2078ED60 /* ComposerCardView.swift in Sources/Resources */ = {isa = PBXBuildFile; fileRef = 195CFDACC253CBCC25E67B9E /* ComposerCardView.swift */; };
 		745F888D6AADA944F0E7FBE5 /* DoraemonIntents.swift in Sources/Resources */ = {isa = PBXBuildFile; fileRef = 9FABD23CEBB76678FD83FD19 /* DoraemonIntents.swift */; };
 		E1F0262EC92B1372CF106095 /* Assets.xcassets in Sources/Resources */ = {isa = PBXBuildFile; fileRef = 12FFB0ED51A4063D287B758C /* Assets.xcassets */; };
 		E5B7AE884218A62FE0C2F965 /* DoraemonControls.swift in Sources/Resources */ = {isa = PBXBuildFile; fileRef = D9EFF1D8E5C452E1E46D54B6 /* DoraemonControls.swift */; };
@@ -73,16 +67,10 @@
 		22A18647F4DBD47BF8F65FF3 /* DoraemonShare.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = DoraemonShare.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		0C53EF6660C2E4242A70580C /* DoraemonApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "DoraemonApp.swift"; path = "DoraemonApp/App/DoraemonApp.swift"; sourceTree = "<group>"; };
 		62B7210D2A3D1C1DBF56BE9E /* HapticFeedback.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "HapticFeedback.swift"; path = "DoraemonApp/App/HapticFeedback.swift"; sourceTree = "<group>"; };
-		3C71E5B47A1AFF91CE79EB29 /* AssistantViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "AssistantViewModel.swift"; path = "DoraemonApp/ViewModels/AssistantViewModel.swift"; sourceTree = "<group>"; };
-		DFF0431FE21C26EA47D46C08 /* AssistantViewModel+VoiceAndActions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "AssistantViewModel+VoiceAndActions.swift"; path = "DoraemonApp/ViewModels/AssistantViewModel+VoiceAndActions.swift"; sourceTree = "<group>"; };
-		54D95A510DA34F9B4DCDEA08 /* SettingsViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "SettingsViewModel.swift"; path = "DoraemonApp/ViewModels/SettingsViewModel.swift"; sourceTree = "<group>"; };
-		99C533DC503BBA905A476DB2 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "RootView.swift"; path = "DoraemonApp/Views/RootView.swift"; sourceTree = "<group>"; };
-		0E78C4E8539C0023A9D75266 /* AssistantChatView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "AssistantChatView.swift"; path = "DoraemonApp/Views/AssistantChatView.swift"; sourceTree = "<group>"; };
-		819A014534CF514E05B06732 /* MessageBubbleView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "MessageBubbleView.swift"; path = "DoraemonApp/Views/MessageBubbleView.swift"; sourceTree = "<group>"; };
-		195CFDACC253CBCC25E67B9E /* ComposerBarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "ComposerBarView.swift"; path = "DoraemonApp/Views/ComposerBarView.swift"; sourceTree = "<group>"; };
-		EB1722652B34FED3D1431724 /* FloatingPocketOrb.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "FloatingPocketOrb.swift"; path = "DoraemonApp/Views/FloatingPocketOrb.swift"; sourceTree = "<group>"; };
-		05F6393E633A0622AA85922E /* VoiceAssistantSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "VoiceAssistantSheet.swift"; path = "DoraemonApp/Views/VoiceAssistantSheet.swift"; sourceTree = "<group>"; };
-		DC0FB88870F0C6E139266079 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "SettingsView.swift"; path = "DoraemonApp/Views/SettingsView.swift"; sourceTree = "<group>"; };
+		3C71E5B47A1AFF91CE79EB29 /* WorkbenchViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "WorkbenchViewModel.swift"; path = "DoraemonApp/ViewModels/WorkbenchViewModel.swift"; sourceTree = "<group>"; };
+		0E78C4E8539C0023A9D75266 /* WorkbenchView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "WorkbenchView.swift"; path = "DoraemonApp/Views/WorkbenchView.swift"; sourceTree = "<group>"; };
+		819A014534CF514E05B06732 /* ResultCardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "ResultCardView.swift"; path = "DoraemonApp/Views/ResultCardView.swift"; sourceTree = "<group>"; };
+		195CFDACC253CBCC25E67B9E /* ComposerCardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "ComposerCardView.swift"; path = "DoraemonApp/Views/ComposerCardView.swift"; sourceTree = "<group>"; };
 		9FABD23CEBB76678FD83FD19 /* DoraemonIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "DoraemonIntents.swift"; path = "DoraemonApp/Intents/DoraemonIntents.swift"; sourceTree = "<group>"; };
 		12FFB0ED51A4063D287B758C /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = "Assets.xcassets"; path = "DoraemonApp/Resources/Assets.xcassets"; sourceTree = "<group>"; };
 		966EC126FE9846B6F48FBDE7 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = "Info.plist"; path = "DoraemonApp/Resources/Info.plist"; sourceTree = "<group>"; };
@@ -153,16 +141,10 @@
 			children = (
 				0C53EF6660C2E4242A70580C /* DoraemonApp.swift */,
 				62B7210D2A3D1C1DBF56BE9E /* HapticFeedback.swift */,
-				3C71E5B47A1AFF91CE79EB29 /* AssistantViewModel.swift */,
-				DFF0431FE21C26EA47D46C08 /* AssistantViewModel+VoiceAndActions.swift */,
-				54D95A510DA34F9B4DCDEA08 /* SettingsViewModel.swift */,
-				99C533DC503BBA905A476DB2 /* RootView.swift */,
-				0E78C4E8539C0023A9D75266 /* AssistantChatView.swift */,
-				819A014534CF514E05B06732 /* MessageBubbleView.swift */,
-				195CFDACC253CBCC25E67B9E /* ComposerBarView.swift */,
-				EB1722652B34FED3D1431724 /* FloatingPocketOrb.swift */,
-				05F6393E633A0622AA85922E /* VoiceAssistantSheet.swift */,
-				DC0FB88870F0C6E139266079 /* SettingsView.swift */,
+				3C71E5B47A1AFF91CE79EB29 /* WorkbenchViewModel.swift */,
+				0E78C4E8539C0023A9D75266 /* WorkbenchView.swift */,
+				819A014534CF514E05B06732 /* ResultCardView.swift */,
+				195CFDACC253CBCC25E67B9E /* ComposerCardView.swift */,
 				9FABD23CEBB76678FD83FD19 /* DoraemonIntents.swift */,
 				12FFB0ED51A4063D287B758C /* Assets.xcassets */,
 				966EC126FE9846B6F48FBDE7 /* Info.plist */,
@@ -338,16 +320,10 @@
 			files = (
 				E3B819C436D0F629EE848792 /* DoraemonApp.swift */,
 				DA1E53AEA3481C5C4454AE4A /* HapticFeedback.swift */,
-				443185D3E304CE69B99C974C /* AssistantViewModel.swift */,
-				5336A527E6B3F151CF781354 /* AssistantViewModel+VoiceAndActions.swift */,
-				4DB937913841B94A8F418164 /* SettingsViewModel.swift */,
-				2CD6DE815A693EF27CE54035 /* RootView.swift */,
-				18422DCB4526106ACCCAC36B /* AssistantChatView.swift */,
-				8C13B48FF652189E034A7DC6 /* MessageBubbleView.swift */,
-				64E831617CADFA6F2078ED60 /* ComposerBarView.swift */,
-				215B836BB5FE70ADC4A10C5C /* FloatingPocketOrb.swift */,
-				C87AE86EFF443AE23E926B62 /* VoiceAssistantSheet.swift */,
-				EAEF9DF1064DE5824BE37C27 /* SettingsView.swift */,
+				443185D3E304CE69B99C974C /* WorkbenchViewModel.swift */,
+				18422DCB4526106ACCCAC36B /* WorkbenchView.swift */,
+				8C13B48FF652189E034A7DC6 /* ResultCardView.swift */,
+				64E831617CADFA6F2078ED60 /* ComposerCardView.swift */,
 				745F888D6AADA944F0E7FBE5 /* DoraemonIntents.swift */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

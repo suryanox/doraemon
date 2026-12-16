@@ -1,4 +1,3 @@
-import DoraemonAI
 import DoraemonDomain
 import DoraemonPersistence
 import DoraemonSpeech
@@ -9,7 +8,7 @@ import UIKit
 /// Drives the Doraemon workbench: text in, tick some boxes, get polished text out.
 @MainActor
 @Observable
-final class AssistantViewModel {
+final class WorkbenchViewModel {
     private(set) var goal: WorkbenchGoal = .polish
     var inputText: String = ""
     var extraInstruction: String = ""
@@ -24,17 +23,20 @@ final class AssistantViewModel {
     private(set) var isDictating: Bool = false
     private(set) var audioLevel: Double = 0
     var errorMessage: String?
-    var providerNote: String?
 
-    /// Canned replies for trying the screens where Apple Intelligence isn't available (e.g. the simulator).
+    /// Why Apple's on-device model can't be used right now, if it can't.
+    private(set) var unavailabilityNote: String?
+
+    /// Placeholder replies for trying the screens where Apple Intelligence isn't available (e.g. the simulator).
     /// Not saved: it resets every launch.
     private(set) var isOfflineDemo = false
 
     /// Options that were ticked when the current result was requested, used to parse it.
     private var lastRunOptions: Set<WorkbenchOption> = []
 
-    private let settingsStore: SettingsAndHandoffStore
-    private let aiRegistry: AIServiceRegistry
+    private let handoffStore: HandoffStore
+    private let liveService: any AIService
+    private let demoService: any AIService
     private let urlExtractor: any URLContentExtractor
     private let speechInput: any SpeechInputService
 
@@ -44,13 +46,15 @@ final class AssistantViewModel {
     private var hasSeenActiveSpeechState = false
 
     init(
-        settingsStore: SettingsAndHandoffStore,
-        aiRegistry: AIServiceRegistry,
+        handoffStore: HandoffStore,
+        liveService: any AIService,
+        demoService: any AIService,
         urlExtractor: any URLContentExtractor,
         speechInput: any SpeechInputService
     ) {
-        self.settingsStore = settingsStore
-        self.aiRegistry = aiRegistry
+        self.handoffStore = handoffStore
+        self.liveService = liveService
+        self.demoService = demoService
         self.urlExtractor = urlExtractor
         self.speechInput = speechInput
 
@@ -68,6 +72,15 @@ final class AssistantViewModel {
     /// The model output split into text, versions, change notes and subject ideas.
     var parsedResult: WorkbenchResult {
         WorkbenchResultParser.parse(resultText, options: lastRunOptions)
+    }
+
+    /// How many settings inside "More options" are currently switched on.
+    var moreOptionsActiveCount: Int {
+        var count = selectedOptions.filter { $0.group == .extras }.count
+        if translationLanguage != nil { count += 1 }
+        if format != nil { count += 1 }
+        if !extraInstruction.trimmed.isEmpty { count += 1 }
+        return count
     }
 
     func setGoal(_ newGoal: WorkbenchGoal) {
@@ -89,24 +102,12 @@ final class AssistantViewModel {
         HapticFeedback.selection()
     }
 
-    func refreshProviderNote() async {
-        providerNote = await aiRegistry.service(for: providerKind).unavailabilityReason
+    func refreshAvailability() async {
+        unavailabilityNote = await liveService.unavailabilityReason
     }
 
     func setOfflineDemo(_ enabled: Bool) {
         isOfflineDemo = enabled
-        Task { await refreshProviderNote() }
-    }
-
-    /// Doraemon only uses Apple's on-device model, except in the optional offline demo.
-    private var providerKind: AssistantProviderKind {
-        isOfflineDemo ? .mock : .appleIntelligence
-    }
-
-    private func currentConfiguration() -> AIProviderConfiguration {
-        var configuration = settingsStore.loadConfiguration()
-        configuration.kind = providerKind
-        return configuration
     }
 
     // MARK: - Running
@@ -132,11 +133,10 @@ final class AssistantViewModel {
             translateTo: translationLanguage,
             format: format
         )
-        let base = currentConfiguration()
-        let service = aiRegistry.service(for: base.kind)
+        let service = isOfflineDemo ? demoService : liveService
 
         generationTask = Task {
-            await execute(request: request, service: service, base: base)
+            await execute(request: request, service: service)
         }
     }
 
@@ -148,26 +148,20 @@ final class AssistantViewModel {
         HapticFeedback.impact(.light)
     }
 
-    private func execute(
-        request: WorkbenchRequest,
-        service: any AIService,
-        base: AIProviderConfiguration
-    ) async {
-        let configuration = WorkbenchPromptBuilder.configuration(from: base)
-
+    private func execute(request: WorkbenchRequest, service: any AIService) async {
         do {
             var effective = request
             if WorkbenchChunker.needsCondensing(request) {
-                effective.text = try await condense(
-                    request.text,
-                    service: service,
-                    configuration: configuration
-                )
+                effective.text = try await condense(request.text, service: service)
             }
             progressNote = nil
 
-            let messages = WorkbenchPromptBuilder.messages(for: effective)
-            for try await delta in service.streamReply(for: messages, configuration: configuration) {
+            let stream = service.streamReply(
+                prompt: WorkbenchPromptBuilder.userPrompt(for: effective),
+                instructions: WorkbenchPromptBuilder.systemPrompt,
+                temperature: WorkbenchPromptBuilder.temperature
+            )
+            for try await delta in stream {
                 if Task.isCancelled { return }
                 resultText.append(delta)
             }
@@ -191,11 +185,7 @@ final class AssistantViewModel {
     }
 
     /// Summarises very long text in pieces so it fits the on-device model's context window.
-    private func condense(
-        _ text: String,
-        service: any AIService,
-        configuration: AIProviderConfiguration
-    ) async throws -> String {
+    private func condense(_ text: String, service: any AIService) async throws -> String {
         let chunks = WorkbenchChunker.chunks(from: text)
         var partials: [String] = []
 
@@ -204,8 +194,9 @@ final class AssistantViewModel {
             progressNote = "Reading part \(index + 1) of \(chunks.count)…"
             let chunkRequest = WorkbenchRequest(goal: .polish, text: chunk, options: [.summarize])
             let reply = try await service.generateReply(
-                for: WorkbenchPromptBuilder.messages(for: chunkRequest),
-                configuration: configuration
+                prompt: WorkbenchPromptBuilder.userPrompt(for: chunkRequest),
+                instructions: WorkbenchPromptBuilder.systemPrompt,
+                temperature: WorkbenchPromptBuilder.temperature
             )
             partials.append(reply.trimmed)
         }
@@ -317,11 +308,11 @@ final class AssistantViewModel {
 
     func handleQuickAction(_ action: QuickActionRequest) {
         switch action {
-        case .ask(let text):
+        case .open(let text):
             if let text, !text.trimmed.isEmpty {
                 inputText = text
             }
-        case .dictate, .voiceSession:
+        case .dictate:
             if !isDictating { startDictation() }
         case .summarizeClipboard:
             if loadClipboardReplacingInput() {
@@ -339,7 +330,7 @@ final class AssistantViewModel {
     }
 
     func consumePendingHandoffIfNeeded() {
-        guard let payload = settingsStore.consumePendingHandoff() else { return }
+        guard let payload = handoffStore.consumePendingHandoff() else { return }
 
         if let url = payload.url {
             Task { await loadAndSummarize(url) }

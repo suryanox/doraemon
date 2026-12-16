@@ -26,8 +26,7 @@ let package = Package(
             dependencies: ["DoraemonDomain"]
         ),
         .target(
-            name: "DoraemonSpeech",
-            dependencies: ["DoraemonDomain"]
+            name: "DoraemonSpeech"
         ),
         .testTarget(
             name: "DoraemonCoreTests",

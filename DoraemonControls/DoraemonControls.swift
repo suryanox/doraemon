@@ -7,19 +7,18 @@ import WidgetKit
 @main
 struct DoraemonControlsBundle: WidgetBundle {
     var body: some Widget {
-        DoraemonAskControl()
+        DoraemonOpenControl()
         DoraemonDictateControl()
-        DoraemonVoiceControl()
         DoraemonClipboardControl()
     }
 }
 
-struct LaunchAskFromControlIntent: AppIntent {
-    static let title: LocalizedStringResource = "Ask Doraemon"
+struct LaunchOpenFromControlIntent: AppIntent {
+    static let title: LocalizedStringResource = "Open Doraemon"
     static let openAppWhenRun: Bool = true
 
     func perform() async throws -> some IntentResult {
-        SettingsAndHandoffStore().savePendingQuickAction(.ask(initialText: nil))
+        HandoffStore().savePendingQuickAction(.open(initialText: nil))
         return .result()
     }
 }
@@ -29,17 +28,7 @@ struct LaunchDictateFromControlIntent: AppIntent {
     static let openAppWhenRun: Bool = true
 
     func perform() async throws -> some IntentResult {
-        SettingsAndHandoffStore().savePendingQuickAction(.dictate)
-        return .result()
-    }
-}
-
-struct LaunchVoiceFromControlIntent: AppIntent {
-    static let title: LocalizedStringResource = "Voice Ask Doraemon"
-    static let openAppWhenRun: Bool = true
-
-    func perform() async throws -> some IntentResult {
-        SettingsAndHandoffStore().savePendingQuickAction(.voiceSession)
+        HandoffStore().savePendingQuickAction(.dictate)
         return .result()
     }
 }
@@ -49,20 +38,20 @@ struct LaunchClipboardFromControlIntent: AppIntent {
     static let openAppWhenRun: Bool = true
 
     func perform() async throws -> some IntentResult {
-        SettingsAndHandoffStore().savePendingQuickAction(.summarizeClipboard)
+        HandoffStore().savePendingQuickAction(.summarizeClipboard)
         return .result()
     }
 }
 
-struct DoraemonAskControl: ControlWidget {
+struct DoraemonOpenControl: ControlWidget {
     var body: some ControlWidgetConfiguration {
-        StaticControlConfiguration(kind: "com.sooraj.doraemon.control.ask") {
-            ControlWidgetButton(action: LaunchAskFromControlIntent()) {
-                Label("Ask Doraemon", systemImage: "sparkles")
+        StaticControlConfiguration(kind: "com.sooraj.doraemon.control.open") {
+            ControlWidgetButton(action: LaunchOpenFromControlIntent()) {
+                Label("Open Doraemon", systemImage: "sparkles")
             }
         }
-        .displayName("Ask Doraemon")
-        .description("Launch Doraemon ready for a prompt or pasted text.")
+        .displayName("Open Doraemon")
+        .description("Open Doraemon ready for text.")
     }
 }
 
@@ -74,19 +63,7 @@ struct DoraemonDictateControl: ControlWidget {
             }
         }
         .displayName("Dictate to Doraemon")
-        .description("Launch Doraemon directly into text dictation mode.")
-    }
-}
-
-struct DoraemonVoiceControl: ControlWidget {
-    var body: some ControlWidgetConfiguration {
-        StaticControlConfiguration(kind: "com.sooraj.doraemon.control.voice") {
-            ControlWidgetButton(action: LaunchVoiceFromControlIntent()) {
-                Label("Voice Ask", systemImage: "mic.fill")
-            }
-        }
-        .displayName("Voice Ask")
-        .description("Launch Doraemon directly into speech recognition.")
+        .description("Open Doraemon and start listening.")
     }
 }
 
@@ -98,6 +75,6 @@ struct DoraemonClipboardControl: ControlWidget {
             }
         }
         .displayName("Summarize Clipboard")
-        .description("Summarize or explain the current clipboard link or text.")
+        .description("Summarize whatever text is on the clipboard.")
     }
 }
