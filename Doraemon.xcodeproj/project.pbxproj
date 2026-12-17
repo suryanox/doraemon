@@ -27,6 +27,14 @@
 		173A8B72CCCC22DFBA073414 /* DoraemonPersistence in Frameworks */ = {isa = PBXBuildFile; productRef = 78B5FAA663677D301CF8FA18 /* DoraemonPersistence */; };
 		2156045B9F3215DDB72386BF /* DoraemonDomain in Frameworks */ = {isa = PBXBuildFile; productRef = 04A7F4020E939A31DAA17BC4 /* DoraemonDomain */; };
 		7D21CE3DC4B2875E595CDE81 /* DoraemonPersistence in Frameworks */ = {isa = PBXBuildFile; productRef = 3D701729981363BBF2BDEEEB /* DoraemonPersistence */; };
+		5E1A0B7C2D4F6A8091C3D002 /* DoraemonStyle.swift in Sources/Resources */ = {isa = PBXBuildFile; fileRef = 5E1A0B7C2D4F6A8091C3D001 /* DoraemonStyle.swift */; };
+		5E1A0B7C2D4F6A8091C3D003 /* DoraemonStyle.swift in Sources/Resources */ = {isa = PBXBuildFile; fileRef = 5E1A0B7C2D4F6A8091C3D001 /* DoraemonStyle.swift */; };
+		5E1A0B7C2D4F6A8091C3D005 /* ActionViewController.swift in Sources/Resources */ = {isa = PBXBuildFile; fileRef = 5E1A0B7C2D4F6A8091C3D004 /* ActionViewController.swift */; };
+		5E1A0B7C2D4F6A8091C3D007 /* PolishView.swift in Sources/Resources */ = {isa = PBXBuildFile; fileRef = 5E1A0B7C2D4F6A8091C3D006 /* PolishView.swift */; };
+		5E1A0B7C2D4F6A8091C3D00A /* DoraemonPolish.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 5E1A0B7C2D4F6A8091C3D009 /* DoraemonPolish.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		5E1A0B7C2D4F6A8091C3D010 /* DoraemonDomain in Frameworks */ = {isa = PBXBuildFile; productRef = 5E1A0B7C2D4F6A8091C3D012 /* DoraemonDomain */; };
+		5E1A0B7C2D4F6A8091C3D011 /* DoraemonAI in Frameworks */ = {isa = PBXBuildFile; productRef = 5E1A0B7C2D4F6A8091C3D013 /* DoraemonAI */; };
+		5E1A0B7C2D4F6A8091C3D01A /* Assets.xcassets in Sources/Resources */ = {isa = PBXBuildFile; fileRef = 5E1A0B7C2D4F6A8091C3D019 /* Assets.xcassets */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -44,6 +52,13 @@
 			remoteGlobalIDString = 252E7AAC2F20478DB44AAC94;
 			remoteInfo = DoraemonShare;
 		};
+		5E1A0B7C2D4F6A8091C3D014 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 9F5023E5D4A95FE97DD55EA4 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 5E1A0B7C2D4F6A8091C3D00C;
+			remoteInfo = DoraemonPolish;
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -55,6 +70,7 @@
 			files = (
 				9604FB7DCB7F6EF81C565013 /* DoraemonControls.appex in Embed Foundation Extensions */,
 				B4C090478F81224962EDCD0C /* DoraemonShare.appex in Embed Foundation Extensions */,
+				5E1A0B7C2D4F6A8091C3D00A /* DoraemonPolish.appex in Embed Foundation Extensions */,
 			);
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -81,6 +97,12 @@
 		0CA3C9A7A65F4D7D9D4C6724 /* ShareViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "ShareViewController.swift"; path = "DoraemonShare/ShareViewController.swift"; sourceTree = "<group>"; };
 		16C74FD3490EF3380C537001 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = "Info.plist"; path = "DoraemonShare/Info.plist"; sourceTree = "<group>"; };
 		36E4651012BB8FA53A354F0E /* DoraemonShare.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; name = "DoraemonShare.entitlements"; path = "DoraemonShare/DoraemonShare.entitlements"; sourceTree = "<group>"; };
+		5E1A0B7C2D4F6A8091C3D001 /* DoraemonStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "DoraemonStyle.swift"; path = "DoraemonApp/Views/DoraemonStyle.swift"; sourceTree = "<group>"; };
+		5E1A0B7C2D4F6A8091C3D004 /* ActionViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "ActionViewController.swift"; path = "DoraemonPolish/ActionViewController.swift"; sourceTree = "<group>"; };
+		5E1A0B7C2D4F6A8091C3D006 /* PolishView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "PolishView.swift"; path = "DoraemonPolish/PolishView.swift"; sourceTree = "<group>"; };
+		5E1A0B7C2D4F6A8091C3D008 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = "Info.plist"; path = "DoraemonPolish/Info.plist"; sourceTree = "<group>"; };
+		5E1A0B7C2D4F6A8091C3D009 /* DoraemonPolish.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = DoraemonPolish.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		5E1A0B7C2D4F6A8091C3D019 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = "Assets.xcassets"; path = "DoraemonPolish/Assets.xcassets"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -113,6 +135,15 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		5E1A0B7C2D4F6A8091C3D00E /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5E1A0B7C2D4F6A8091C3D010 /* DoraemonDomain */,
+				5E1A0B7C2D4F6A8091C3D011 /* DoraemonAI */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -122,6 +153,7 @@
 				EC81BA7469CA55571CD95F6F /* DoraemonApp */,
 				0177160432756E7939089246 /* DoraemonControls */,
 				DA3FC938988590B2A0FE2103 /* DoraemonShare */,
+				5E1A0B7C2D4F6A8091C3D00B /* DoraemonPolish */,
 				00C45FD35CB0F9C5F764F070 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -132,6 +164,7 @@
 				1F6677B2DC3102D1F5C96FCC /* Doraemon.app */,
 				769814259D34FA865ACA1E9A /* DoraemonControls.appex */,
 				22A18647F4DBD47BF8F65FF3 /* DoraemonShare.appex */,
+				5E1A0B7C2D4F6A8091C3D009 /* DoraemonPolish.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -145,6 +178,7 @@
 				0E78C4E8539C0023A9D75266 /* WorkbenchView.swift */,
 				819A014534CF514E05B06732 /* ResultCardView.swift */,
 				195CFDACC253CBCC25E67B9E /* ComposerCardView.swift */,
+				5E1A0B7C2D4F6A8091C3D001 /* DoraemonStyle.swift */,
 				9FABD23CEBB76678FD83FD19 /* DoraemonIntents.swift */,
 				12FFB0ED51A4063D287B758C /* Assets.xcassets */,
 				966EC126FE9846B6F48FBDE7 /* Info.plist */,
@@ -173,6 +207,17 @@
 			name = DoraemonShare;
 			sourceTree = "<group>";
 		};
+		5E1A0B7C2D4F6A8091C3D00B /* DoraemonPolish */ = {
+			isa = PBXGroup;
+			children = (
+				5E1A0B7C2D4F6A8091C3D004 /* ActionViewController.swift */,
+				5E1A0B7C2D4F6A8091C3D006 /* PolishView.swift */,
+				5E1A0B7C2D4F6A8091C3D008 /* Info.plist */,
+				5E1A0B7C2D4F6A8091C3D019 /* Assets.xcassets */,
+			);
+			name = DoraemonPolish;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -190,6 +235,7 @@
 			dependencies = (
 				D07735074606293A76F81ED5 /* PBXTargetDependency */,
 				425D0EF96C4DA2BB3F7BE741 /* PBXTargetDependency */,
+				5E1A0B7C2D4F6A8091C3D015 /* PBXTargetDependency */,
 			);
 			name = Doraemon;
 			packageProductDependencies = (
@@ -244,6 +290,27 @@
 			productReference = 22A18647F4DBD47BF8F65FF3 /* DoraemonShare.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
+		5E1A0B7C2D4F6A8091C3D00C /* DoraemonPolish */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5E1A0B7C2D4F6A8091C3D018 /* Build configuration list for PBXNativeTarget "DoraemonPolish" */;
+			buildPhases = (
+				5E1A0B7C2D4F6A8091C3D00D /* Sources */,
+				5E1A0B7C2D4F6A8091C3D00E /* Frameworks */,
+				5E1A0B7C2D4F6A8091C3D00F /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = DoraemonPolish;
+			packageProductDependencies = (
+				5E1A0B7C2D4F6A8091C3D012 /* DoraemonDomain */,
+				5E1A0B7C2D4F6A8091C3D013 /* DoraemonAI */,
+			);
+			productName = DoraemonPolish;
+			productReference = 5E1A0B7C2D4F6A8091C3D009 /* DoraemonPolish.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -258,6 +325,9 @@
 						CreatedOnToolsVersion = 26.6;
 					};
 					3D0EB3A01E14AD40CBD07C56 = {
+						CreatedOnToolsVersion = 26.6;
+					};
+					5E1A0B7C2D4F6A8091C3D00C = {
 						CreatedOnToolsVersion = 26.6;
 					};
 					252E7AAC2F20478DB44AAC94 = {
@@ -284,6 +354,7 @@
 				845C7B3ACCFF59E40914CE2A /* Doraemon */,
 				3D0EB3A01E14AD40CBD07C56 /* DoraemonControls */,
 				252E7AAC2F20478DB44AAC94 /* DoraemonShare */,
+				5E1A0B7C2D4F6A8091C3D00C /* DoraemonPolish */,
 			);
 		};
 /* End PBXProject section */
@@ -311,6 +382,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		5E1A0B7C2D4F6A8091C3D00F /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5E1A0B7C2D4F6A8091C3D01A /* Assets.xcassets in Sources/Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -324,6 +403,7 @@
 				18422DCB4526106ACCCAC36B /* WorkbenchView.swift */,
 				8C13B48FF652189E034A7DC6 /* ResultCardView.swift */,
 				64E831617CADFA6F2078ED60 /* ComposerCardView.swift */,
+				5E1A0B7C2D4F6A8091C3D002 /* DoraemonStyle.swift */,
 				745F888D6AADA944F0E7FBE5 /* DoraemonIntents.swift */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -344,6 +424,16 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		5E1A0B7C2D4F6A8091C3D00D /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5E1A0B7C2D4F6A8091C3D005 /* ActionViewController.swift */,
+				5E1A0B7C2D4F6A8091C3D007 /* PolishView.swift */,
+				5E1A0B7C2D4F6A8091C3D003 /* DoraemonStyle.swift */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -356,6 +446,11 @@
 			isa = PBXTargetDependency;
 			target = 252E7AAC2F20478DB44AAC94 /* DoraemonShare */;
 			targetProxy = 991158F1E81F0D6E3C5D00A0 /* PBXContainerItemProxy */;
+		};
+		5E1A0B7C2D4F6A8091C3D015 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 5E1A0B7C2D4F6A8091C3D00C /* DoraemonPolish */;
+			targetProxy = 5E1A0B7C2D4F6A8091C3D014 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -518,6 +613,46 @@
 			};
 			name = Release;
 		};
+		5E1A0B7C2D4F6A8091C3D016 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = DoraemonPolish/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.sooraj.doraemon.polish;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+			};
+			name = Debug;
+		};
+		5E1A0B7C2D4F6A8091C3D017 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = DoraemonPolish/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.sooraj.doraemon.polish;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -557,6 +692,15 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
+		5E1A0B7C2D4F6A8091C3D018 /* Build configuration list for PBXNativeTarget "DoraemonPolish" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5E1A0B7C2D4F6A8091C3D016 /* Debug */,
+				5E1A0B7C2D4F6A8091C3D017 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 /* End XCConfigurationList section */
 
 /* Begin XCLocalSwiftPackageReference section */
@@ -575,6 +719,8 @@
 		78B5FAA663677D301CF8FA18 /* DoraemonPersistence */ = {isa = XCSwiftPackageProductDependency; package = 749528BD93C3C3F01947B8B6 /* XCLocalSwiftPackageReference "DoraemonCore" */; productName = DoraemonPersistence; };
 		04A7F4020E939A31DAA17BC4 /* DoraemonDomain */ = {isa = XCSwiftPackageProductDependency; package = 749528BD93C3C3F01947B8B6 /* XCLocalSwiftPackageReference "DoraemonCore" */; productName = DoraemonDomain; };
 		3D701729981363BBF2BDEEEB /* DoraemonPersistence */ = {isa = XCSwiftPackageProductDependency; package = 749528BD93C3C3F01947B8B6 /* XCLocalSwiftPackageReference "DoraemonCore" */; productName = DoraemonPersistence; };
+		5E1A0B7C2D4F6A8091C3D012 /* DoraemonDomain */ = {isa = XCSwiftPackageProductDependency; package = 749528BD93C3C3F01947B8B6 /* XCLocalSwiftPackageReference "DoraemonCore" */; productName = DoraemonDomain; };
+		5E1A0B7C2D4F6A8091C3D013 /* DoraemonAI */ = {isa = XCSwiftPackageProductDependency; package = 749528BD93C3C3F01947B8B6 /* XCLocalSwiftPackageReference "DoraemonCore" */; productName = DoraemonAI; };
 /* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = 9F5023E5D4A95FE97DD55EA4 /* Project object */;

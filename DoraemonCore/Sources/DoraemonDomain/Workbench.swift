@@ -60,6 +60,15 @@ public enum WorkbenchGoal: String, CaseIterable, Codable, Sendable, Identifiable
         }
     }
 
+    /// Repeated after the text, because small models follow the last thing they read.
+    fileprivate var closingReminder: String {
+        switch self {
+        case .polish: return "Now write the improved text, applying every instruction above. Output only the result."
+        case .email: return "Now write the email. Output only the email."
+        case .reply: return "Now write the reply. Output only the reply."
+        }
+    }
+
     /// Labels for the three versions produced by the "3 versions" option.
     fileprivate var variantLabels: [String] {
         switch self {
@@ -347,6 +356,8 @@ public struct WorkbenchRequest: Sendable, Equatable {
     public var extraInstruction: String
     public var translateTo: WorkbenchLanguage?
     public var format: WorkbenchFormat?
+    /// Set on a second attempt after the model handed the text back unchanged.
+    public var recheck: Bool
 
     public init(
         goal: WorkbenchGoal = .polish,
@@ -354,7 +365,8 @@ public struct WorkbenchRequest: Sendable, Equatable {
         options: Set<WorkbenchOption> = [],
         extraInstruction: String = "",
         translateTo: WorkbenchLanguage? = nil,
-        format: WorkbenchFormat? = nil
+        format: WorkbenchFormat? = nil,
+        recheck: Bool = false
     ) {
         self.goal = goal
         self.text = text
@@ -362,6 +374,7 @@ public struct WorkbenchRequest: Sendable, Equatable {
         self.extraInstruction = extraInstruction
         self.translateTo = translateTo
         self.format = format
+        self.recheck = recheck
     }
 
     public var isRunnable: Bool {
@@ -374,7 +387,8 @@ public enum WorkbenchPromptBuilder {
     You are Doraemon, a precise writing assistant. Return only the finished text: no preface, no explanation, \
     no surrounding quotation marks, and no markdown unless bullet points are requested. \
     Reply in the same language as the user's text unless told otherwise. \
-    Never invent facts, names, numbers or commitments that are not in the source text.
+    Never invent facts, names, numbers or commitments that are not in the source text. \
+    Apply the requested edits; only return the input unchanged if it is already perfect.
     """
 
     public static func userPrompt(for request: WorkbenchRequest) -> String {
@@ -421,12 +435,22 @@ public enum WorkbenchPromptBuilder {
             lines.append("Additional instructions from me: \(extra)")
         }
 
+        if request.recheck {
+            lines.append(
+                "Your previous answer was identical to the input. Check the text again carefully for any grammar, "
+                    + "spelling, punctuation or wording improvements and apply them. "
+                    + "Only if the text is truly perfect, return it unchanged."
+            )
+        }
+
         let source = request.text.trimmingCharacters(in: .whitespacesAndNewlines)
         lines.append("")
         lines.append("\(request.goal.sourceLabel):")
         lines.append("\"\"\"")
         lines.append(source)
         lines.append("\"\"\"")
+        lines.append("")
+        lines.append(request.goal.closingReminder)
 
         return lines.joined(separator: "\n")
     }
@@ -478,6 +502,17 @@ public enum WorkbenchResultParser {
         case main
         case changes
         case subjects
+    }
+
+    /// True when the model handed back the same words it was given (ignoring spacing).
+    public static func isUnchanged(_ result: String, comparedTo original: String) -> Bool {
+        func collapsed(_ value: String) -> String {
+            value.components(separatedBy: .whitespacesAndNewlines)
+                .filter { !$0.isEmpty }
+                .joined(separator: " ")
+        }
+        let output = collapsed(result)
+        return !output.isEmpty && output == collapsed(original)
     }
 
     public static func parse(_ raw: String, options: Set<WorkbenchOption>) -> WorkbenchResult {

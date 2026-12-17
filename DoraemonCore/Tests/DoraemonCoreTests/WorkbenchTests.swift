@@ -120,6 +120,25 @@ final class WorkbenchTests: XCTestCase {
         XCTAssertTrue(WorkbenchRequest(text: "hello").isRunnable)
     }
 
+    func testRecheckAddsAStrongerInstruction() {
+        let normal = WorkbenchRequest(text: "hello", options: [.fixGrammar])
+        let recheck = WorkbenchRequest(text: "hello", options: [.fixGrammar], recheck: true)
+
+        XCTAssertFalse(WorkbenchPromptBuilder.userPrompt(for: normal).contains("identical to the input"))
+        XCTAssertTrue(WorkbenchPromptBuilder.userPrompt(for: recheck).contains("identical to the input"))
+    }
+
+    func testPromptRepeatsTheTaskAfterTheText() {
+        let prompt = WorkbenchPromptBuilder.userPrompt(for: WorkbenchRequest(text: "hello", options: [.fixGrammar]))
+        XCTAssertTrue(prompt.hasSuffix("Output only the result."))
+    }
+
+    func testDetectsOutputThatMatchesTheInput() {
+        XCTAssertTrue(WorkbenchResultParser.isUnchanged("hello  world\n", comparedTo: "hello world"))
+        XCTAssertFalse(WorkbenchResultParser.isUnchanged("Hello world", comparedTo: "hello world"))
+        XCTAssertFalse(WorkbenchResultParser.isUnchanged("", comparedTo: ""))
+    }
+
     // MARK: - Result parsing
 
     func testParsesThreeVersions() {
