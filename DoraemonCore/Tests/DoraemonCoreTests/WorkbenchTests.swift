@@ -139,6 +139,26 @@ final class WorkbenchTests: XCTestCase {
         XCTAssertFalse(WorkbenchResultParser.isUnchanged("", comparedTo: ""))
     }
 
+    func testDiffFlagsOnlyTheChangedWords() {
+        let original = "i has went to store"
+        let result = "I have gone to the store"
+        let changed = WorkbenchDiff.tokens(original: original, result: result).filter(\.isChanged).map(\.text)
+
+        XCTAssertEqual(changed, ["I", "have", "gone", "the"])
+        XCTAssertEqual(WorkbenchDiff.changedWordCount(original: original, result: result), 4)
+    }
+
+    func testDiffKeepsSpacingAndLineBreaks() {
+        let tokens = WorkbenchDiff.tokens(original: "a b", result: "a\n\nb")
+
+        XCTAssertEqual(tokens.map(\.text).joined(), "a\n\nb")
+        XCTAssertTrue(tokens.allSatisfy { !$0.isChanged })
+    }
+
+    func testDiffOfIdenticalTextIsEmpty() {
+        XCTAssertEqual(WorkbenchDiff.changedWordCount(original: "same words here", result: "same words here"), 0)
+    }
+
     // MARK: - Result parsing
 
     func testParsesThreeVersions() {

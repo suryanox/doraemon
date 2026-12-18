@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generates Doraemon's app icon (light, dark, tinted) and the "Polish" action-extension glyph.
+"""Generates Doraemon's app icon (one blue icon for every appearance) and the "Polish" action-extension glyph.
 
 Usage (from the repo root):
     make icons                       # sets up a tiny virtualenv with Pillow, then runs this script
@@ -132,6 +132,8 @@ def draw_doraemon(canvas, palette):
     # Head
     head = ellipse_mask(512, 437, 385, 322)
     canvas = shadow(canvas, head, dy=26, blur=40, opacity=palette["head_shadow"])
+    rim = ellipse_mask(512, 437, 385 + 9, 322 + 9)
+    canvas = paint(canvas, rim, (255, 255, 255, int(255 * palette["rim"])))
     canvas = paint(canvas, head, gradient((0, 115, 0, 759), palette["head_top"], palette["head_bottom"], 90))
     gloss_area = ellipse_mask(360, 235, 290, 150)
     canvas = glow(canvas, gloss_area, head, opacity=0.24, blur=70)
@@ -191,34 +193,21 @@ def draw_doraemon(canvas, palette):
     return canvas
 
 
-PALETTES = {
-    "light": dict(
-        bg_top=hexrgb("#F6FBFF"), bg_bottom=hexrgb("#CFE8FF"),
-        head_top=hexrgb("#3CC4FB"), head_bottom=hexrgb("#0A8EDB"),
-        face_top=hexrgb("#FFFFFF"), face_bottom=hexrgb("#E8F3FB"),
-        head_shadow=0.30,
-    ),
-    "dark": dict(
-        bg_top=hexrgb("#16386F"), bg_bottom=hexrgb("#050D22"),
-        head_top=hexrgb("#33B6F0"), head_bottom=hexrgb("#0877C4"),
-        face_top=hexrgb("#F7FBFE"), face_bottom=hexrgb("#DCEAF5"),
-        head_shadow=0.45,
-    ),
-}
+PALETTE = dict(
+    bg_top=hexrgb("#2F8CFF"), bg_bottom=hexrgb("#0B3FC4"),
+    head_top=hexrgb("#4CCBFF"), head_bottom=hexrgb("#0A93E0"),
+    face_top=hexrgb("#FFFFFF"), face_bottom=hexrgb("#E8F3FB"),
+    head_shadow=0.38,
+    rim=0.55,
+)
 
 
-def render_app_icon(mode):
-    palette = PALETTES[mode]
-    canvas = gradient((0, 0, 1024, 1024), palette["bg_top"], palette["bg_bottom"], 60)
-    canvas = draw_doraemon(canvas, palette)
+def render_app_icon():
+    """One blue icon, used for light mode, dark mode and tinted mode alike."""
+    canvas = gradient((0, 0, 1024, 1024), PALETTE["bg_top"], PALETTE["bg_bottom"], 60)
+    canvas = glow(canvas, ellipse_mask(300, 120, 520, 330), Image.new("L", (S, S), 255), opacity=0.16, blur=120)
+    canvas = draw_doraemon(canvas, PALETTE)
     return downsample(canvas).convert("RGB")   # App Store icons must not have transparency
-
-
-def render_tinted():
-    gray = render_app_icon("dark").convert("L")
-    # Stretch contrast so the system tint has a clear light/dark range to work with.
-    gray = gray.point(lambda v: min(255, int(v * 1.12)))
-    return gray.convert("RGB")
 
 
 # --------------------------------------------------------------------------- the action glyph
@@ -233,32 +222,33 @@ def star_points(cx, cy, outer, inner):
 
 
 def render_action_glyph(size):
-    """A magic wand with sparkles: black on transparent, used by iOS as a template image."""
+    """Doraemon's Anywhere Door with a sparkle, as a one-colour glyph.
+
+    iOS draws action icons in a single colour using only this image's transparency, so every detail is a
+    cut-out (transparent) in a solid black shape. The colour itself is chosen by the system.
+    """
     scale = 8
     big = size * scale
     unit = big / 1024
     mask = Image.new("L", (big, big), 0)
     draw = ImageDraw.Draw(mask)
 
-    def pt(x, y):
-        return (x * unit, y * unit)
+    def box(x0, y0, x1, y1):
+        return [x0 * unit, y0 * unit, x1 * unit, y1 * unit]
 
-    # Wand body
-    width = 78 * unit
-    start, end = pt(196, 842), pt(556, 482)
-    draw.line([start, end], fill=255, width=int(width))
-    for cx, cy in (start, end):
-        draw.ellipse([cx - width / 2, cy - width / 2, cx + width / 2, cy + width / 2], fill=255)
+    # The door: a solid slab with a transparent ring cut around an inner panel, and a knob cut-out.
+    draw.rounded_rectangle(box(150, 110, 640, 914), radius=44 * unit, fill=255)
+    draw.rounded_rectangle(box(214, 176, 576, 848), radius=22 * unit, fill=0)       # gap (ring)
+    draw.rounded_rectangle(box(254, 216, 536, 808), radius=10 * unit, fill=255)     # inner panel
+    draw.ellipse(box(440, 480, 524, 564), fill=0)                                  # knob
 
-    # Sparkles
-    draw.polygon([pt(*p) for p in star_points(690, 342, 250, 62)], fill=255)
-    draw.polygon([pt(*p) for p in star_points(318, 232, 112, 28)], fill=255)
-    draw.polygon([pt(*p) for p in star_points(826, 742, 92, 23)], fill=255)
+    # A sparkle for the "polish".
+    draw.polygon([(x * unit, y * unit) for x, y in star_points(792, 300, 210, 50)], fill=255)
+    draw.polygon([(x * unit, y * unit) for x, y in star_points(840, 650, 96, 24)], fill=255)
 
-    mask = mask.resize((size, size), Image.LANCZOS)
-    glyph = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    glyph = Image.new("RGBA", (big, big), (0, 0, 0, 0))
     glyph.putalpha(mask)
-    return glyph
+    return glyph.resize((size, size), Image.LANCZOS)
 
 
 # --------------------------------------------------------------------------- writing assets
@@ -278,18 +268,14 @@ def main():
     polish_assets = repo / "DoraemonPolish/Assets.xcassets"
     action_set = polish_assets / "ActionIcon.imageset"
 
-    light, dark, tinted = render_app_icon("light"), render_app_icon("dark"), render_tinted()
+    icon = render_app_icon()
     app_icons.mkdir(parents=True, exist_ok=True)
-    light.save(app_icons / "AppIcon.png")
-    dark.save(app_icons / "AppIcon-Dark.png")
-    tinted.save(app_icons / "AppIcon-Tinted.png")
+    icon.save(app_icons / "AppIcon.png")
+    for stale in ("AppIcon-Dark.png", "AppIcon-Tinted.png"):   # from the earlier light/dark/tinted design
+        (app_icons / stale).unlink(missing_ok=True)
     write_json(app_icons / "Contents.json", {
         "images": [
             {"filename": "AppIcon.png", "idiom": "universal", "platform": "ios", "size": "1024x1024"},
-            {"appearances": [{"appearance": "luminosity", "value": "dark"}],
-             "filename": "AppIcon-Dark.png", "idiom": "universal", "platform": "ios", "size": "1024x1024"},
-            {"appearances": [{"appearance": "luminosity", "value": "tinted"}],
-             "filename": "AppIcon-Tinted.png", "idiom": "universal", "platform": "ios", "size": "1024x1024"},
         ],
         "info": {"author": "xcode", "version": 1},
     })
@@ -308,14 +294,12 @@ def main():
     })
     write_json(polish_assets / "Contents.json", {"info": {"author": "xcode", "version": 1}})
 
-    print("Wrote app icon (light, dark, tinted) and the Polish action glyph.")
+    print("Wrote the app icon and the Polish action glyph.")
 
     if args.preview:
         out = Path(args.preview)
         out.mkdir(parents=True, exist_ok=True)
-        light.save(out / "preview-light.png")
-        dark.save(out / "preview-dark.png")
-        tinted.save(out / "preview-tinted.png")
+        icon.save(out / "preview-icon.png")
         render_action_glyph(180).save(out / "preview-action-glyph.png")
         print(f"Previews in {out}")
 

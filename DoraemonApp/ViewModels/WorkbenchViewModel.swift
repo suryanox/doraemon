@@ -19,6 +19,12 @@ final class WorkbenchViewModel {
     private(set) var resultText: String = ""
     private(set) var isGenerating: Bool = false
     private(set) var progressNote: String?
+    /// The text the current result was made from, so changes can be highlighted.
+    private(set) var lastRunInput: String = ""
+    /// Whether the current result is an edit of the input, so its differences are worth highlighting.
+    private(set) var lastRunHighlightsChanges = false
+    /// Identifies the current generation, so a cancelled one can never write into a newer one.
+    private var runID = 0
     private(set) var copiedKey: String?
     private(set) var isDictating: Bool = false
     private(set) var audioLevel: Double = 0
@@ -117,12 +123,20 @@ final class WorkbenchViewModel {
         if isDictating { stopDictation() }
 
         generationTask?.cancel()
+        runID += 1
+        let id = runID
+
         errorMessage = nil
         resultText = ""
         progressNote = nil
         copiedKey = nil
         isGenerating = true
         lastRunOptions = selectedOptions
+        lastRunInput = inputText
+        lastRunHighlightsChanges = goal == .polish
+            && translationLanguage == nil
+            && format == nil
+            && selectedOptions.isDisjoint(with: [.summarize, .oneLine, .actionItems, .threeVersions])
         HapticFeedback.impact(.medium)
 
         let request = WorkbenchRequest(
@@ -136,19 +150,20 @@ final class WorkbenchViewModel {
         let service = isOfflineDemo ? demoService : liveService
 
         generationTask = Task {
-            await execute(request: request, service: service)
+            await execute(request: request, service: service, runID: id)
         }
     }
 
     func stop() {
         generationTask?.cancel()
         generationTask = nil
+        runID += 1
         isGenerating = false
         progressNote = nil
         HapticFeedback.impact(.light)
     }
 
-    private func execute(request: WorkbenchRequest, service: any AIService) async {
+    private func execute(request: WorkbenchRequest, service: any AIService, runID id: Int) async {
         do {
             var effective = request
             if WorkbenchChunker.needsCondensing(request) {
@@ -156,17 +171,35 @@ final class WorkbenchViewModel {
             }
             progressNote = nil
 
-            let stream = service.streamReply(
-                prompt: WorkbenchPromptBuilder.userPrompt(for: effective),
-                instructions: WorkbenchPromptBuilder.systemPrompt,
-                temperature: WorkbenchPromptBuilder.temperature
-            )
-            for try await delta in stream {
-                if Task.isCancelled { return }
-                resultText.append(delta)
+            // Small on-device models sometimes hand the text straight back. If that happens, ask once more
+            // with a stronger instruction before concluding the text is already fine.
+            var attempt = 0
+            while true {
+                effective.recheck = attempt > 0
+                resultText = ""
+
+                let stream = service.streamReply(
+                    prompt: WorkbenchPromptBuilder.userPrompt(for: effective),
+                    instructions: WorkbenchPromptBuilder.systemPrompt,
+                    temperature: WorkbenchPromptBuilder.temperature
+                )
+                for try await delta in stream {
+                    guard id == runID, !Task.isCancelled else { return }
+                    resultText.append(delta)
+                }
+                // A cancelled stream simply ends, so confirm this run is still the current one.
+                guard id == runID, !Task.isCancelled else { return }
+                resultText = resultText.trimmed
+
+                let echoed = request.goal == .polish
+                    && WorkbenchResultParser.isUnchanged(resultText, comparedTo: effective.text)
+                if echoed && attempt == 0 {
+                    attempt = 1
+                    continue
+                }
+                break
             }
 
-            resultText = resultText.trimmed
             isGenerating = false
             if resultText.isEmpty {
                 errorMessage = "The model returned nothing. Try again."
@@ -175,6 +208,7 @@ final class WorkbenchViewModel {
                 HapticFeedback.notification(.success)
             }
         } catch {
+            guard id == runID else { return }
             progressNote = nil
             isGenerating = false
             if error is CancellationError { return }

@@ -20,10 +20,17 @@ struct ResultCardView: View {
                     VariantCard(viewModel: viewModel, variant: variant)
                 }
             } else if !result.text.isEmpty {
-                Text(result.text)
-                    .font(.body)
-                    .textSelection(.enabled)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                if viewModel.lastRunHighlightsChanges {
+                    Text(AttributedString.highlightingChanges(original: viewModel.lastRunInput, result: result.text))
+                        .font(.body)
+                        .textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                } else {
+                    Text(result.text)
+                        .font(.body)
+                        .textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
             }
 
             if !result.subjectIdeas.isEmpty {
@@ -39,6 +46,16 @@ struct ResultCardView: View {
                         .padding(.top, 6)
                 }
                 .font(.subheadline.weight(.semibold))
+            }
+
+            if viewModel.lastRunHighlightsChanges, !viewModel.isGenerating, !result.text.isEmpty {
+                let changed = WorkbenchDiff.changedWordCount(original: viewModel.lastRunInput, result: result.text)
+                Label(
+                    changeSummary(changedWords: changed),
+                    systemImage: changed == 0 ? "checkmark.seal.fill" : "pencil.line"
+                )
+                .font(.footnote)
+                .foregroundStyle(.secondary)
             }
 
             if let error = viewModel.errorMessage {

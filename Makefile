@@ -4,7 +4,7 @@
 
 ICON_VENV := .build/icon-venv
 ICON_PYTHON := $(ICON_VENV)/bin/python
-ICON_STAMP := DoraemonApp/Resources/Assets.xcassets/AppIcon.appiconset/AppIcon-Dark.png
+ICON_STAMP := DoraemonApp/Resources/Assets.xcassets/AppIcon.appiconset/AppIcon.png
 
 run: $(ICON_STAMP) ## Select an iOS Simulator, build Doraemon, boot, install, and launch
 	@./scripts/run-simulator.sh

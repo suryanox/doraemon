@@ -106,3 +106,30 @@ struct FlowLayout: Layout {
         }
     }
 }
+
+// MARK: - Showing what changed
+
+extension AttributedString {
+    /// The result text with every new or different word in bold Doraemon blue.
+    static func highlightingChanges(original: String, result: String) -> AttributedString {
+        var output = AttributedString()
+        for token in WorkbenchDiff.tokens(original: original, result: result) {
+            var piece = AttributedString(token.text)
+            if token.isChanged {
+                piece.foregroundColor = Color.doraemonBlue
+                piece.font = .body.weight(.semibold)
+            }
+            output.append(piece)
+        }
+        return output
+    }
+}
+
+/// A plain-language line saying how much the text changed.
+func changeSummary(changedWords count: Int) -> String {
+    switch count {
+    case 0: return "Nothing to change. This already reads well."
+    case 1: return "1 word changed (shown in blue)."
+    default: return "\(count) words changed (shown in blue)."
+    }
+}

@@ -21,12 +21,16 @@ final class ActionViewController: UIViewController {
 
     private func showPolishView(for text: String) {
         #if targetEnvironment(simulator)
-        // The simulator has no on-device model, so use the offline demo to exercise the sheet.
-        let service: any AIService = MockAIService()
+        // Use the real model when the Mac supports it, and only fall back to the offline demo if it doesn't.
+        let demoService: (any AIService)? = MockAIService()
         #else
-        let service: any AIService = AppleIntelligenceAIService()
+        let demoService: (any AIService)? = nil
         #endif
-        let viewModel = PolishViewModel(originalText: text, service: service)
+        let viewModel = PolishViewModel(
+            originalText: text,
+            service: AppleIntelligenceAIService(),
+            demoService: demoService
+        )
         let root = PolishView(
             viewModel: viewModel,
             onReplace: { [weak self] result in self?.finish(with: result) },
