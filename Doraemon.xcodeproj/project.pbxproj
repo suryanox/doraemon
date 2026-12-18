@@ -34,7 +34,6 @@
 		5E1A0B7C2D4F6A8091C3D00A /* DoraemonPolish.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 5E1A0B7C2D4F6A8091C3D009 /* DoraemonPolish.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		5E1A0B7C2D4F6A8091C3D010 /* DoraemonDomain in Frameworks */ = {isa = PBXBuildFile; productRef = 5E1A0B7C2D4F6A8091C3D012 /* DoraemonDomain */; };
 		5E1A0B7C2D4F6A8091C3D011 /* DoraemonAI in Frameworks */ = {isa = PBXBuildFile; productRef = 5E1A0B7C2D4F6A8091C3D013 /* DoraemonAI */; };
-		5E1A0B7C2D4F6A8091C3D01A /* Assets.xcassets in Sources/Resources */ = {isa = PBXBuildFile; fileRef = 5E1A0B7C2D4F6A8091C3D019 /* Assets.xcassets */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -102,7 +101,6 @@
 		5E1A0B7C2D4F6A8091C3D006 /* PolishView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "PolishView.swift"; path = "DoraemonPolish/PolishView.swift"; sourceTree = "<group>"; };
 		5E1A0B7C2D4F6A8091C3D008 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = "Info.plist"; path = "DoraemonPolish/Info.plist"; sourceTree = "<group>"; };
 		5E1A0B7C2D4F6A8091C3D009 /* DoraemonPolish.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = DoraemonPolish.appex; sourceTree = BUILT_PRODUCTS_DIR; };
-		5E1A0B7C2D4F6A8091C3D019 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = "Assets.xcassets"; path = "DoraemonPolish/Assets.xcassets"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -213,7 +211,6 @@
 				5E1A0B7C2D4F6A8091C3D004 /* ActionViewController.swift */,
 				5E1A0B7C2D4F6A8091C3D006 /* PolishView.swift */,
 				5E1A0B7C2D4F6A8091C3D008 /* Info.plist */,
-				5E1A0B7C2D4F6A8091C3D019 /* Assets.xcassets */,
 			);
 			name = DoraemonPolish;
 			sourceTree = "<group>";
@@ -294,7 +291,6 @@
 			isa = PBXNativeTarget;
 			buildConfigurationList = 5E1A0B7C2D4F6A8091C3D018 /* Build configuration list for PBXNativeTarget "DoraemonPolish" */;
 			buildPhases = (
-				5E1A0B7C2D4F6A8091C3D01B /* Generate icons */,
 				5E1A0B7C2D4F6A8091C3D00D /* Sources */,
 				5E1A0B7C2D4F6A8091C3D00E /* Frameworks */,
 				5E1A0B7C2D4F6A8091C3D00F /* Resources */,
@@ -387,33 +383,10 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				5E1A0B7C2D4F6A8091C3D01A /* Assets.xcassets in Sources/Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
-
-/* Begin PBXShellScriptBuildPhase section */
-		5E1A0B7C2D4F6A8091C3D01B /* Generate icons */ = {
-			isa = PBXShellScriptBuildPhase;
-			alwaysOutOfDate = 1;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			inputFileListPaths = (
-			);
-			inputPaths = (
-			);
-			name = "Generate icons";
-			outputFileListPaths = (
-			);
-			outputPaths = (
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-			shellPath = /bin/sh;
-			shellScript = "/bin/sh \"${SRCROOT}/scripts/ensure-icons.sh\"\n";
-		};
-/* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		8682261519D15BD64A9E5D31 /* Sources */ = {
@@ -640,7 +613,6 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = DoraemonPolish/Info.plist;
@@ -661,7 +633,6 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = DoraemonPolish/Info.plist;
