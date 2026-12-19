@@ -9,7 +9,7 @@ rewrites it with Apple's free on-device model. Nothing leaves the phone.
 - **Write email**: turn rough notes into a ready-to-send email
 - **Reply**: paste a message you received and get a draft reply
 
-**Options**: fix grammar, clean up dictation, tone, shorter / expand / bullets / TL;DR,
+**Options**: fix grammar, simple or complex words, tone (one at a time), shorter / expand / bullets / TL;DR,
 explain changes, subject ideas, translate, and formats for WhatsApp, LinkedIn, Slack and more.
 
 **Reaching it from anywhere.** iOS doesn't allow floating overlays, so Doraemon comes to you instead:

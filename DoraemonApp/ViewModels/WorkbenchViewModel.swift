@@ -80,15 +80,6 @@ final class WorkbenchViewModel {
         WorkbenchResultParser.parse(resultText, options: lastRunOptions)
     }
 
-    /// How many settings inside "More options" are currently switched on.
-    var moreOptionsActiveCount: Int {
-        var count = selectedOptions.filter { $0.group == .extras }.count
-        if translationLanguage != nil { count += 1 }
-        if format != nil { count += 1 }
-        if !extraInstruction.trimmed.isEmpty { count += 1 }
-        return count
-    }
-
     func setGoal(_ newGoal: WorkbenchGoal) {
         goal = newGoal
         selectedOptions = selectedOptions.filter { $0.isAvailable(for: newGoal) }

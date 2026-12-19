@@ -19,6 +19,22 @@ extension View {
     }
 }
 
+/// The screen backdrop: the grouped background with a soft blue glow fading in from the top.
+struct ScreenBackground: View {
+    var body: some View {
+        ZStack(alignment: .top) {
+            Color(.systemGroupedBackground)
+            LinearGradient(
+                colors: [Color.doraemonBlue.opacity(0.16), Color.doraemonBlue.opacity(0)],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            .frame(height: 320)
+        }
+        .ignoresSafeArea()
+    }
+}
+
 /// Shared pill look for checkbox chips and menu pickers.
 struct PillBackground: ViewModifier {
     let isOn: Bool
@@ -42,7 +58,7 @@ struct PillBackground: ViewModifier {
     }
 }
 
-/// A tickable option chip.
+/// A tickable option chip: solid blue with a checkmark when on, a quiet outlined pill when off.
 struct OptionChip: View {
     let option: WorkbenchOption
     let isOn: Bool
@@ -51,10 +67,26 @@ struct OptionChip: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 6) {
-                Image(systemName: isOn ? "checkmark.square.fill" : "square")
+                if isOn {
+                    Image(systemName: "checkmark")
+                        .font(.caption.weight(.bold))
+                }
                 Text(option.title)
             }
-            .modifier(PillBackground(isOn: isOn))
+            .font(.subheadline.weight(.medium))
+            .padding(.horizontal, 14)
+            .padding(.vertical, 9)
+            .foregroundStyle(isOn ? Color.white : Color.primary)
+            .background(
+                isOn ? Color.doraemonBlue : Color(.secondarySystemGroupedBackground),
+                in: Capsule()
+            )
+            .overlay(
+                Capsule().strokeBorder(
+                    isOn ? Color.clear : Color(.separator).opacity(0.5),
+                    lineWidth: 1
+                )
+            )
         }
         .buttonStyle(.plain)
         .animation(.snappy(duration: 0.18), value: isOn)

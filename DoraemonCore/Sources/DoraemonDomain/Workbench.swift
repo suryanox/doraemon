@@ -177,8 +177,9 @@ public enum WorkbenchOptionGroup: String, CaseIterable, Sendable, Identifiable {
 public enum WorkbenchOption: String, CaseIterable, Codable, Sendable, Identifiable, Hashable {
     // Fix
     case fixGrammar
-    case cleanDictation
     case improveClarity
+    case simplify
+    case complexWords
     // Tone
     case professional
     case friendly
@@ -192,8 +193,8 @@ public enum WorkbenchOption: String, CaseIterable, Codable, Sendable, Identifiab
     case bulletPoints
     case summarize
     case oneLine
-    case simplify
     // Extras
+    case moreEmojis
     case explainChanges
     case subjectIdeas
 
@@ -201,13 +202,13 @@ public enum WorkbenchOption: String, CaseIterable, Codable, Sendable, Identifiab
 
     public var group: WorkbenchOptionGroup {
         switch self {
-        case .fixGrammar, .cleanDictation, .improveClarity:
+        case .fixGrammar, .improveClarity, .simplify, .complexWords:
             return .fix
         case .professional, .friendly, .confident, .polite, .casual, .diplomatic:
             return .tone
-        case .shorter, .expand, .bulletPoints, .summarize, .oneLine, .simplify:
+        case .shorter, .expand, .bulletPoints, .summarize, .oneLine:
             return .shape
-        case .explainChanges, .subjectIdeas:
+        case .moreEmojis, .explainChanges, .subjectIdeas:
             return .extras
         }
     }
@@ -215,8 +216,9 @@ public enum WorkbenchOption: String, CaseIterable, Codable, Sendable, Identifiab
     public var title: String {
         switch self {
         case .fixGrammar: return "Fix grammar"
-        case .cleanDictation: return "Clean up dictation"
         case .improveClarity: return "Improve clarity"
+        case .simplify: return "Use simple words"
+        case .complexWords: return "Use complex words"
         case .professional: return "Professional"
         case .friendly: return "Friendly"
         case .confident: return "Confident"
@@ -228,7 +230,7 @@ public enum WorkbenchOption: String, CaseIterable, Codable, Sendable, Identifiab
         case .bulletPoints: return "Bullet points"
         case .summarize: return "TL;DR"
         case .oneLine: return "One-liner"
-        case .simplify: return "Simpler words"
+        case .moreEmojis: return "Add more emojis"
         case .explainChanges: return "Explain changes"
         case .subjectIdeas: return "Subject ideas"
         }
@@ -239,11 +241,13 @@ public enum WorkbenchOption: String, CaseIterable, Codable, Sendable, Identifiab
         switch self {
         case .fixGrammar:
             return "Correct all grammar, spelling, punctuation and capitalisation mistakes."
-        case .cleanDictation:
-            return "This was dictated by voice: remove filler words (um, uh, like, you know), false starts and "
-                + "repetitions, and add proper punctuation and paragraph breaks."
         case .improveClarity:
             return "Improve clarity and flow: tighten wording, fix awkward phrasing and make the logic easy to follow."
+        case .simplify:
+            return "Use simple, plain words and short sentences that anyone can understand."
+        case .complexWords:
+            return "Use richer, more sophisticated vocabulary and a more elevated, formal register, "
+                + "without changing the meaning or making it hard to follow."
         case .professional:
             return "Use a professional, polished tone suitable for the workplace."
         case .friendly:
@@ -266,8 +270,9 @@ public enum WorkbenchOption: String, CaseIterable, Codable, Sendable, Identifiab
             return "Reduce it to a brief TL;DR covering only the main points."
         case .oneLine:
             return "Reduce it to a single sentence that captures the essential message."
-        case .simplify:
-            return "Use simple, plain words and short sentences that anyone can understand."
+        case .moreEmojis:
+            return "Add more emojis: sprinkle relevant, friendly emojis through the text, roughly one or two per "
+                + "sentence where they fit naturally, without changing the wording or meaning."
         case .explainChanges:
             return "After the rewritten text, add a line containing exactly \"What changed:\" followed by two to "
                 + "five short bullet points explaining the main edits you made and why."
@@ -300,6 +305,11 @@ public enum WorkbenchOption: String, CaseIterable, Codable, Sendable, Identifiab
         }
     }
 
+    /// Groups where only one option can be on at a time.
+    private var isSingleChoice: Bool {
+        group == .fix || group == .tone
+    }
+
     /// Returns the selection after the user taps this option's checkbox.
     public static func toggled(
         _ option: WorkbenchOption,
@@ -310,6 +320,9 @@ public enum WorkbenchOption: String, CaseIterable, Codable, Sendable, Identifiab
             updated.remove(option)
         } else {
             updated.subtract(option.conflicts)
+            if option.isSingleChoice {
+                updated = updated.filter { $0.group != option.group }
+            }
             updated.insert(option)
         }
         return updated
@@ -353,8 +366,11 @@ public struct WorkbenchRequest: Sendable, Equatable {
 
 public enum WorkbenchPromptBuilder {
     public static let systemPrompt = """
-    You are Doraemon, a precise writing assistant. Return only the finished text: no preface, no explanation, \
-    no surrounding quotation marks, and no markdown unless bullet points are requested. \
+    You are Doraemon, a precise writing assistant. Return ONLY the finished text itself. \
+    Never add an introduction, preface, label, comment, explanation, note or closing remark, and never write \
+    phrases such as "Here is the fixed text", "Here's your reply", "Sure" or "Certainly". \
+    The first word of your reply must be the first word of the result, and the last word must be the last word \
+    of the result. No surrounding quotation marks, and no markdown unless bullet points are requested. \
     Reply in the same language as the user's text unless told otherwise. \
     Never invent facts, names, numbers or commitments that are not in the source text. \
     Apply the requested edits; only return the input unchanged if it is already perfect.

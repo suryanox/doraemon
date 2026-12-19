@@ -3,7 +3,7 @@ import SwiftUI
 
 // MARK: - Screen
 
-/// Doraemon's single screen: pick a mode, add text, tick what you want done, press the button.
+/// Doraemon's single screen: add text, pick what you want done, press the button.
 struct WorkbenchView: View {
     @Bindable var viewModel: WorkbenchViewModel
 
@@ -17,12 +17,6 @@ struct WorkbenchView: View {
                         UnavailableBanner(message: note) { viewModel.setOfflineDemo(true) }
                     }
 
-                    GoalPicker(
-                        selection: Binding(
-                            get: { viewModel.goal },
-                            set: { viewModel.setGoal($0) }
-                        )
-                    )
                     ComposerCardView(viewModel: viewModel)
                     OptionsPanel(viewModel: viewModel)
 
@@ -43,7 +37,7 @@ struct WorkbenchView: View {
                 }
             }
         }
-        .background(Color(.systemGroupedBackground))
+        .background { ScreenBackground() }
         .toolbar(.hidden, for: .navigationBar)
         .safeAreaInset(edge: .bottom) {
             RunBar(viewModel: viewModel)
@@ -54,95 +48,19 @@ struct WorkbenchView: View {
     }
 }
 
-// MARK: - Mode picker
+// MARK: - Options
 
-private struct GoalPicker: View {
-    @Binding var selection: WorkbenchGoal
-    @Namespace private var namespace
-
-    var body: some View {
-        HStack(spacing: 4) {
-            ForEach(WorkbenchGoal.allCases) { goal in
-                Button {
-                    withAnimation(.snappy) { selection = goal }
-                    HapticFeedback.selection()
-                } label: {
-                    Label(goal.title, systemImage: goal.icon)
-                        .font(.subheadline.weight(.semibold))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 10)
-                        .foregroundStyle(selection == goal ? Color.white : Color.primary)
-                        .background {
-                            if selection == goal {
-                                Capsule()
-                                    .fill(Color.doraemonBlue)
-                                    .matchedGeometryEffect(id: "goal", in: namespace)
-                            }
-                        }
-                }
-                .buttonStyle(.plain)
-            }
-        }
-        .padding(4)
-        .background(Color(.secondarySystemGroupedBackground), in: Capsule())
-    }
-}
-
-// MARK: - Options (the checkboxes)
-
+/// Every option group, one scrolling row of chips each.
 private struct OptionsPanel: View {
     @Bindable var viewModel: WorkbenchViewModel
-    @State private var showsMore = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            ForEach(WorkbenchOptionGroup.allCases.filter { $0 != .extras }) { group in
+        VStack(alignment: .leading, spacing: 22) {
+            ForEach(WorkbenchOptionGroup.allCases) { group in
                 OptionGroupRow(group: group, viewModel: viewModel)
             }
-
-            Divider()
-
-            moreOptionsHeader
-
-            if showsMore {
-                OptionGroupRow(group: .extras, viewModel: viewModel)
-                OutputPickers(viewModel: viewModel)
-                AnythingElseField(text: $viewModel.extraInstruction)
-            }
         }
-        .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .doraemonCard()
-    }
-
-    private var moreOptionsHeader: some View {
-        Button {
-            withAnimation(.snappy) { showsMore.toggle() }
-            HapticFeedback.selection()
-        } label: {
-            HStack(spacing: 8) {
-                Text("More options")
-                    .font(.subheadline.weight(.semibold))
-                if viewModel.moreOptionsActiveCount > 0 {
-                    Text("\(viewModel.moreOptionsActiveCount)")
-                        .font(.caption.weight(.bold))
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 7)
-                        .padding(.vertical, 2)
-                        .background(Color.doraemonBlue, in: Capsule())
-                }
-                Spacer()
-                Image(systemName: "chevron.down")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.secondary)
-                    .rotationEffect(.degrees(showsMore ? 180 : 0))
-            }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(showsMore ? "Hide more options" : "Show more options")
     }
 }
 
@@ -155,81 +73,21 @@ private struct OptionGroupRow: View {
         if !options.isEmpty {
             VStack(alignment: .leading, spacing: 10) {
                 SectionLabel(text: group.title)
-                FlowLayout(spacing: 8) {
-                    ForEach(options) { option in
-                        OptionChip(
-                            option: option,
-                            isOn: viewModel.selectedOptions.contains(option)
-                        ) {
-                            viewModel.toggle(option)
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-/// Translate-to and format-for menus.
-private struct OutputPickers: View {
-    @Bindable var viewModel: WorkbenchViewModel
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            SectionLabel(text: "Output")
-            FlowLayout(spacing: 8) {
-                Menu {
-                    Picker("Translate to", selection: $viewModel.translationLanguage) {
-                        Text("Keep original language").tag(WorkbenchLanguage?.none)
-                        ForEach(WorkbenchLanguage.allCases) { language in
-                            Text(language.displayName).tag(WorkbenchLanguage?.some(language))
-                        }
-                    }
-                    .pickerStyle(.inline)
-                } label: {
-                    PickerPill(
-                        icon: "globe",
-                        title: viewModel.translationLanguage.map { "Translate to \($0.displayName)" } ?? "Translate",
-                        isOn: viewModel.translationLanguage != nil
-                    )
-                }
-
-                if viewModel.goal != .email {
-                    Menu {
-                        Picker("Format for", selection: $viewModel.format) {
-                            Text("No special format").tag(WorkbenchFormat?.none)
-                            ForEach(WorkbenchFormat.allCases) { format in
-                                Label(format.title, systemImage: format.icon)
-                                    .tag(WorkbenchFormat?.some(format))
+                // One tidy scrolling row per group, instead of a wall of wrapped chips.
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(options) { option in
+                            OptionChip(
+                                option: option,
+                                isOn: viewModel.selectedOptions.contains(option)
+                            ) {
+                                viewModel.toggle(option)
                             }
                         }
-                        .pickerStyle(.inline)
-                    } label: {
-                        PickerPill(
-                            icon: viewModel.format?.icon ?? "rectangle.and.pencil.and.ellipsis",
-                            title: viewModel.format.map { "For \($0.title)" } ?? "Format for…",
-                            isOn: viewModel.format != nil
-                        )
                     }
                 }
+                .scrollClipDisabled()
             }
-        }
-    }
-}
-
-private struct AnythingElseField: View {
-    @Binding var text: String
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            SectionLabel(text: "Anything else?")
-            TextField("e.g. mention I'm free on Friday", text: $text, axis: .vertical)
-                .lineLimit(1...3)
-                .padding(12)
-                .background(
-                    Color(.tertiarySystemGroupedBackground),
-                    in: RoundedRectangle(cornerRadius: 12, style: .continuous)
-                )
         }
     }
 }
@@ -242,22 +100,6 @@ private struct SectionLabel: View {
             .font(.caption.weight(.semibold))
             .foregroundStyle(.secondary)
             .tracking(0.6)
-    }
-}
-
-private struct PickerPill: View {
-    let icon: String
-    let title: String
-    let isOn: Bool
-
-    var body: some View {
-        HStack(spacing: 6) {
-            Image(systemName: icon)
-            Text(title)
-            Image(systemName: "chevron.up.chevron.down")
-                .font(.caption2)
-        }
-        .modifier(PillBackground(isOn: isOn))
     }
 }
 

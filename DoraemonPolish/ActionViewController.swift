@@ -4,8 +4,8 @@ import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
 
-/// Entry point of the "Polish with Doraemon" action extension. It reads the selected text, shows the
-/// polish sheet, and can hand the result back to the app the text came from.
+/// Entry point of the "Polish with Doraemon" action extension. It reads the selected text, fixes its
+/// grammar, and shows a small chip with a Copy button. Copying closes the sheet.
 @objc(ActionViewController)
 final class ActionViewController: UIViewController {
     override func viewDidLoad() {
@@ -33,7 +33,7 @@ final class ActionViewController: UIViewController {
         )
         let root = PolishView(
             viewModel: viewModel,
-            onReplace: { [weak self] result in self?.finish(with: result) },
+            onCopied: { [weak self] in self?.finishAfterCopy() },
             onClose: { [weak self] in self?.close() }
         )
 
@@ -50,16 +50,10 @@ final class ActionViewController: UIViewController {
         host.didMove(toParent: self)
     }
 
-    /// Hands the polished text back to the app it came from. Only some apps swap it in for the selection
-    /// (Safari doesn't), so it is also copied to the clipboard as a fallback.
-    private func finish(with text: String) {
-        UIPasteboard.general.string = text
-
-        let item = NSExtensionItem()
-        item.attachments = [
-            NSItemProvider(item: text as NSString, typeIdentifier: UTType.plainText.identifier)
-        ]
-        extensionContext?.completeRequest(returningItems: [item])
+    /// The result is already on the clipboard. Close without handing anything back to the host app,
+    /// so the original selection is left untouched and the person can paste where they like.
+    private func finishAfterCopy() {
+        extensionContext?.completeRequest(returningItems: nil)
     }
 
     private func close() {

@@ -13,11 +13,21 @@ final class WorkbenchTests: XCTestCase {
         XCTAssertTrue(selection.contains(.fixGrammar))
     }
 
-    func testCompatibleTonesCanBeCombined() {
+    func testOnlyOneToneCanBeOnAtATime() {
         var selection: Set<WorkbenchOption> = [.professional]
         selection = WorkbenchOption.toggled(.friendly, in: selection)
 
-        XCTAssertEqual(selection, [.professional, .friendly])
+        XCTAssertEqual(selection, [.friendly])
+    }
+
+    func testOnlyOneFixCanBeOnAtATime() {
+        var selection: Set<WorkbenchOption> = [.fixGrammar, .professional]
+        selection = WorkbenchOption.toggled(.simplify, in: selection)
+
+        XCTAssertEqual(selection, [.simplify, .professional])
+
+        selection = WorkbenchOption.toggled(.complexWords, in: selection)
+        XCTAssertEqual(selection, [.complexWords, .professional])
     }
 
     func testTappingTickedOptionRemovesIt() {

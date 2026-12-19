@@ -5,21 +5,13 @@ import UIKit
 
 // MARK: - View model
 
+/// Fixes the grammar of the shared text and offers a single Copy action. Nothing else.
 @MainActor
 @Observable
 final class PolishViewModel {
-    /// The quick options offered in the sheet. (The full set lives in the app.)
-    static let chipOptions: [WorkbenchOption] = [
-        .fixGrammar, .improveClarity, .professional, .friendly,
-        .confident, .casual, .shorter, .simplify
-    ]
-
     let originalText: String
-    private(set) var selectedOptions: Set<WorkbenchOption> = [.fixGrammar]
     private(set) var resultText = ""
     private(set) var isGenerating = false
-    private(set) var needsRerun = false
-    private(set) var didCopy = false
     private(set) var unavailabilityNote: String?
     private(set) var errorMessage: String?
     /// True only when Apple's model isn't available and the placeholder demo is standing in (simulator only).
@@ -28,10 +20,11 @@ final class PolishViewModel {
     private var service: any AIService
     private let demoService: (any AIService)?
     private var task: Task<Void, Never>?
-    private var autoRunTask: Task<Void, Never>?
     private var hasStarted = false
     /// Identifies the current generation, so a cancelled one can never write into a newer one.
     private var runID = 0
+
+    private let options: Set<WorkbenchOption> = [.fixGrammar]
 
     init(originalText: String, service: any AIService, demoService: (any AIService)? = nil) {
         self.originalText = originalText
@@ -43,13 +36,12 @@ final class PolishViewModel {
         !originalText.isEmpty && unavailabilityNote == nil
     }
 
-    /// How many words differ between the original and the result.
-    var changedWordCount: Int {
-        WorkbenchDiff.changedWordCount(original: originalText, result: resultText)
+    var canCopy: Bool {
+        !isGenerating && !resultText.isEmpty
     }
 
-    /// Checks the model is ready, then polishes straight away with the default option.
-    /// Only ever starts once, even if the sheet's view appears more than once.
+    /// Checks the model is ready, then fixes the grammar straight away.
+    /// Only ever starts once, even if the view appears more than once.
     func start() async {
         guard !hasStarted else { return }
         hasStarted = true
@@ -62,53 +54,38 @@ final class PolishViewModel {
         if canRun { run() }
     }
 
-    /// Ticking a chip applies it a moment later, so there's no need to press Polish again.
-    func toggle(_ option: WorkbenchOption) {
-        selectedOptions = WorkbenchOption.toggled(option, in: selectedOptions)
-        needsRerun = true
-
-        autoRunTask?.cancel()
-        autoRunTask = Task {
-            try? await Task.sleep(nanoseconds: 700_000_000)
-            guard !Task.isCancelled else { return }
-            run()
-        }
-    }
-
     func run() {
         guard canRun else { return }
-        autoRunTask?.cancel()
         task?.cancel()
         runID += 1
         let id = runID
 
         resultText = ""
         errorMessage = nil
-        didCopy = false
-        needsRerun = false
         isGenerating = true
         task = Task { await generate(recheck: false, runID: id) }
     }
 
     func stop() {
-        autoRunTask?.cancel()
         task?.cancel()
         task = nil
         runID += 1
         isGenerating = false
     }
 
-    func copyResult() {
-        guard !resultText.isEmpty else { return }
+    /// Puts the result on the clipboard. Returns false if there was nothing to copy.
+    @discardableResult
+    func copyResult() -> Bool {
+        guard canCopy else { return false }
         UIPasteboard.general.string = resultText
-        didCopy = true
+        return true
     }
 
     /// Small on-device models sometimes hand the text straight back. When that happens, ask once more
     /// with a stronger instruction before concluding the text is already fine.
     private func generate(recheck: Bool, runID id: Int) async {
         let prompt = WorkbenchPromptBuilder.userPrompt(
-            for: WorkbenchRequest(goal: .polish, text: originalText, options: selectedOptions, recheck: recheck)
+            for: WorkbenchRequest(goal: .polish, text: originalText, options: options, recheck: recheck)
         )
         resultText = ""
 
@@ -148,89 +125,32 @@ final class PolishViewModel {
 
 // MARK: - View
 
+/// A single compact chip: the fixed text and a Copy button. Tapping outside it, or Copy, closes the sheet.
 struct PolishView: View {
     @Bindable var viewModel: PolishViewModel
-    let onReplace: (String) -> Void
+    /// Called after the result has been copied, so the sheet can close itself.
+    let onCopied: () -> Void
     let onClose: () -> Void
 
     var body: some View {
-        VStack(spacing: 0) {
-            header
+        ZStack(alignment: .top) {
+            // Tapping anywhere outside the chip closes it.
+            Color.clear
+                .contentShape(Rectangle())
+                .onTapGesture(perform: onClose)
 
-            ScrollView {
-                VStack(spacing: 16) {
-                    originalCard
-                    chips
-                    resultCard
-                }
+            chip
                 .padding(.horizontal, 16)
-                .padding(.bottom, 16)
-            }
-
-            actionBar
+                .padding(.top, 20)
         }
-        .background(Color(.systemGroupedBackground))
         .task {
             await viewModel.start()
         }
     }
 
-    private var header: some View {
-        HStack {
-            Label("Polish with Doraemon", systemImage: "wand.and.stars")
-                .font(.headline)
-                .foregroundStyle(Color.doraemonBlue)
-            Spacer()
-            Button(action: onClose) {
-                Image(systemName: "xmark.circle.fill")
-                    .font(.title2)
-                    .foregroundStyle(.secondary)
-            }
-            .accessibilityLabel("Close")
-        }
-        .padding(16)
-    }
-
-    private var originalCard: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("ORIGINAL")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.secondary)
-                .tracking(0.6)
-            if viewModel.originalText.isEmpty {
-                Text("No text was shared. Select some text and try again.")
-                    .foregroundStyle(.secondary)
-            } else {
-                Text(viewModel.originalText)
-                    .lineLimit(4)
-                    .foregroundStyle(.secondary)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(14)
-        .doraemonCard(cornerRadius: 16)
-    }
-
-    private var chips: some View {
-        FlowLayout(spacing: 8) {
-            ForEach(PolishViewModel.chipOptions) { option in
-                OptionChip(
-                    option: option,
-                    isOn: viewModel.selectedOptions.contains(option)
-                ) {
-                    viewModel.toggle(option)
-                }
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private var resultCard: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("RESULT")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(Color.doraemonBlue)
-                .tracking(0.6)
+    private var chip: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            content
 
             if viewModel.isDemo {
                 Label("Offline demo: replies are placeholders", systemImage: "testtube.2")
@@ -238,104 +158,63 @@ struct PolishView: View {
                     .foregroundStyle(.orange)
             }
 
-            if let note = viewModel.unavailabilityNote {
-                Label(note, systemImage: "exclamationmark.triangle.fill")
-                    .font(.subheadline)
-                    .foregroundStyle(.orange)
-            } else if viewModel.resultText.isEmpty && viewModel.isGenerating {
-                HStack(spacing: 8) {
-                    ProgressView()
-                    Text("Polishing…").foregroundStyle(.secondary)
-                }
-            } else if !viewModel.resultText.isEmpty {
-                Text(AttributedString.highlightingChanges(
-                    original: viewModel.originalText,
-                    result: viewModel.resultText
-                ))
-                .textSelection(.enabled)
-                .frame(maxWidth: .infinity, alignment: .leading)
-
-                if !viewModel.isGenerating {
-                    Label(
-                        changeSummary(changedWords: viewModel.changedWordCount),
-                        systemImage: viewModel.changedWordCount == 0 ? "checkmark.seal.fill" : "pencil.line"
-                    )
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                }
-            } else if viewModel.needsRerun {
-                Text("Applying your change…")
-                    .foregroundStyle(.secondary)
-            }
-
-            if let error = viewModel.errorMessage {
-                Label(error, systemImage: "exclamationmark.triangle.fill")
-                    .font(.footnote)
-                    .foregroundStyle(.red)
-            }
+            copyButton
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(14)
-        .doraemonCard(cornerRadius: 16)
+        .padding(16)
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20))
     }
 
-    // MARK: Actions
-
-    private var actionBar: some View {
-        VStack(spacing: 8) {
-            if showsResultActions {
-                Text("Replace also copies the text. If the app doesn't swap it in, just paste.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
+    @ViewBuilder
+    private var content: some View {
+        if viewModel.originalText.isEmpty {
+            Text("No text was shared. Select some text and try again.")
+                .foregroundStyle(.secondary)
+        } else if let note = viewModel.unavailabilityNote {
+            Label(note, systemImage: "exclamationmark.triangle.fill")
+                .font(.subheadline)
+                .foregroundStyle(.orange)
+        } else if let error = viewModel.errorMessage {
+            Label(error, systemImage: "exclamationmark.triangle.fill")
+                .font(.subheadline)
+                .foregroundStyle(.red)
+        } else if viewModel.resultText.isEmpty {
+            HStack(spacing: 8) {
+                ProgressView()
+                Text("Fixing grammar…").foregroundStyle(.secondary)
             }
-
-            HStack(spacing: 10) {
-                if viewModel.isGenerating {
-                    barButton("Stop", icon: "stop.fill", prominent: true) { viewModel.stop() }
-                } else if showsResultActions {
-                    barButton(
-                        viewModel.didCopy ? "Copied" : "Copy",
-                        icon: viewModel.didCopy ? "checkmark" : "doc.on.doc",
-                        prominent: false
-                    ) { viewModel.copyResult() }
-
-                    barButton("Replace", icon: "arrow.left.arrow.right", prominent: true) {
-                        onReplace(viewModel.resultText)
-                    }
-                } else {
-                    barButton("Polish", icon: "sparkles", prominent: true) { viewModel.run() }
-                        .disabled(!viewModel.canRun)
-                        .opacity(viewModel.canRun ? 1 : 0.45)
-                }
+        } else {
+            ScrollView {
+                Text(viewModel.resultText)
+                    .textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
+            .frame(maxHeight: 280)
+            .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
-        .background(.bar)
     }
 
-    /// A finished result that still matches the ticked options.
-    private var showsResultActions: Bool {
-        !viewModel.isGenerating && !viewModel.resultText.isEmpty && !viewModel.needsRerun
+    @ViewBuilder
+    private var copyButton: some View {
+        if viewModel.errorMessage != nil {
+            button("Try again", icon: "arrow.clockwise") { viewModel.run() }
+        } else {
+            button("Copy", icon: "doc.on.doc") {
+                if viewModel.copyResult() { onCopied() }
+            }
+            .disabled(!viewModel.canCopy)
+            .opacity(viewModel.canCopy ? 1 : 0.45)
+        }
     }
 
-    private func barButton(
-        _ title: String,
-        icon: String,
-        prominent: Bool,
-        action: @escaping () -> Void
-    ) -> some View {
+    private func button(_ title: String, icon: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Label(title, systemImage: icon)
                 .font(.headline)
                 .frame(maxWidth: .infinity)
-                .padding(.vertical, 14)
-                .foregroundStyle(prominent ? Color.white : Color.doraemonBlue)
-                .background(
-                    prominent ? Color.doraemonBlue : Color.doraemonBlue.opacity(0.12),
-                    in: Capsule()
-                )
+                .padding(.vertical, 12)
+                .foregroundStyle(Color.white)
+                .background(Color.doraemonBlue, in: Capsule())
         }
         .buttonStyle(.plain)
     }
