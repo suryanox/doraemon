@@ -1,8 +1,6 @@
 import DoraemonDomain
 import Foundation
 
-/// Passes work from the Share extension, Control Center controls and Shortcuts to the main app
-/// through the shared App Group.
 public final class HandoffStore: @unchecked Sendable {
     public static let defaultAppGroupIdentifier = "group.com.sooraj.doraemon"
     private static let handoffKey = "doraemon.shared.handoff.v1"

@@ -2,8 +2,6 @@ import XCTest
 @testable import DoraemonDomain
 
 final class WorkbenchTests: XCTestCase {
-    // MARK: - Options
-
     func testTickingToneUnticksConflictingTone() {
         var selection: Set<WorkbenchOption> = [.professional, .fixGrammar]
         selection = WorkbenchOption.toggled(.casual, in: selection)
@@ -58,8 +56,6 @@ final class WorkbenchTests: XCTestCase {
         XCTAssertFalse(WorkbenchOptionGroup.extras.options(for: .polish).contains(.subjectIdeas))
     }
 
-    // MARK: - Prompts
-
     func testPolishPromptContainsSelectedInstructionsAndText() {
         let request = WorkbenchRequest(
             goal: .polish,
@@ -107,6 +103,24 @@ final class WorkbenchTests: XCTestCase {
 
         let email = WorkbenchRequest(goal: .email, text: "Hello", format: .linkedin)
         XCTAssertFalse(WorkbenchPromptBuilder.userPrompt(for: email).contains("LinkedIn post"))
+    }
+
+    func testEmailFormatDraftsAnEmailFromAnInstruction() {
+        let request = WorkbenchRequest(
+            goal: .polish,
+            text: "Write an email to my principal for a leave",
+            format: .email
+        )
+        let prompt = WorkbenchPromptBuilder.userPrompt(for: request)
+
+        XCTAssertTrue(prompt.contains("ready-to-send email"))
+        XCTAssertTrue(prompt.contains("Subject:"))
+        XCTAssertTrue(prompt.contains("Write an email to my principal for a leave"))
+        XCTAssertFalse(prompt.contains("Rewrite the text below"))
+    }
+
+    func testSystemPromptTellsTheModelNotToRefuse() {
+        XCTAssertTrue(WorkbenchPromptBuilder.systemPrompt.contains("never refuse"))
     }
 
     func testUnavailableOptionsAreLeftOutOfPrompt() {
@@ -160,8 +174,6 @@ final class WorkbenchTests: XCTestCase {
         XCTAssertEqual(WorkbenchDiff.changedWordCount(original: "same words here", result: "same words here"), 0)
     }
 
-    // MARK: - Result parsing
-
     func testSplitsOutChangeNotes() {
         let raw = "Hello there.\n\nWhat changed:\n- Fixed the greeting\n- Removed filler"
         let result = WorkbenchResultParser.parse(raw, options: [.explainChanges])
@@ -193,8 +205,6 @@ final class WorkbenchTests: XCTestCase {
         XCTAssertTrue(result.text.hasPrefix("Subject: Update"))
         XCTAssertEqual(result.subjectIdeas, ["Quick update", "Meeting moved", "2024 plan"])
     }
-
-    // MARK: - Long text
 
     func testChunkerKeepsPiecesUnderLimitAndLosesNoWords() {
         let sentence = "alpha beta gamma delta. "

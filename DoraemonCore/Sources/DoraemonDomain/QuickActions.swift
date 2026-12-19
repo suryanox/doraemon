@@ -1,6 +1,5 @@
 import Foundation
 
-/// Entry points supported by Doraemon from Control Center, Shortcuts, the Share sheet and deep links.
 public enum QuickActionRequest: Codable, Sendable, Equatable {
     case open(initialText: String?)
     case summarizeURL(URL)
@@ -9,7 +8,6 @@ public enum QuickActionRequest: Codable, Sendable, Equatable {
     case dictate
 }
 
-/// Encodes and decodes `doraemon://` URLs used by Control Widgets, App Intents, and Share Extensions.
 public enum QuickActionURLCodec {
     public static let scheme = "doraemon"
 
@@ -69,7 +67,6 @@ public enum QuickActionURLCodec {
     }
 }
 
-/// Payload written by the Share Extension and consumed by the main app via App Group storage.
 public struct SharedHandoffPayload: Codable, Sendable, Equatable {
     public let id: UUID
     public let createdAt: Date

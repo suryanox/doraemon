@@ -3,9 +3,6 @@ import Observation
 import SwiftUI
 import UIKit
 
-// MARK: - View model
-
-/// Fixes the grammar of the shared text and offers a single Copy action. Nothing else.
 @MainActor
 @Observable
 final class PolishViewModel {
@@ -14,14 +11,12 @@ final class PolishViewModel {
     private(set) var isGenerating = false
     private(set) var unavailabilityNote: String?
     private(set) var errorMessage: String?
-    /// True only when Apple's model isn't available and the placeholder demo is standing in (simulator only).
     private(set) var isDemo = false
 
     private var service: any AIService
     private let demoService: (any AIService)?
     private var task: Task<Void, Never>?
     private var hasStarted = false
-    /// Identifies the current generation, so a cancelled one can never write into a newer one.
     private var runID = 0
 
     private let options: Set<WorkbenchOption> = [.fixGrammar]
@@ -40,8 +35,6 @@ final class PolishViewModel {
         !isGenerating && !resultText.isEmpty
     }
 
-    /// Checks the model is ready, then fixes the grammar straight away.
-    /// Only ever starts once, even if the view appears more than once.
     func start() async {
         guard !hasStarted else { return }
         hasStarted = true
@@ -66,14 +59,6 @@ final class PolishViewModel {
         task = Task { await generate(recheck: false, runID: id) }
     }
 
-    func stop() {
-        task?.cancel()
-        task = nil
-        runID += 1
-        isGenerating = false
-    }
-
-    /// Puts the result on the clipboard. Returns false if there was nothing to copy.
     @discardableResult
     func copyResult() -> Bool {
         guard canCopy else { return false }
@@ -81,8 +66,6 @@ final class PolishViewModel {
         return true
     }
 
-    /// Small on-device models sometimes hand the text straight back. When that happens, ask once more
-    /// with a stronger instruction before concluding the text is already fine.
     private func generate(recheck: Bool, runID id: Int) async {
         let prompt = WorkbenchPromptBuilder.userPrompt(
             for: WorkbenchRequest(goal: .polish, text: originalText, options: options, recheck: recheck)
@@ -99,7 +82,6 @@ final class PolishViewModel {
                 guard id == runID, !Task.isCancelled else { return }
                 resultText.append(delta)
             }
-            // A cancelled stream simply ends, so confirm this run is still the current one.
             guard id == runID, !Task.isCancelled else { return }
             resultText = resultText.trimmingCharacters(in: .whitespacesAndNewlines)
 
@@ -123,18 +105,13 @@ final class PolishViewModel {
     }
 }
 
-// MARK: - View
-
-/// A single compact chip: the fixed text and a Copy button. Tapping outside it, or Copy, closes the sheet.
 struct PolishView: View {
     @Bindable var viewModel: PolishViewModel
-    /// Called after the result has been copied, so the sheet can close itself.
     let onCopied: () -> Void
     let onClose: () -> Void
 
     var body: some View {
         ZStack(alignment: .top) {
-            // Tapping anywhere outside the chip closes it.
             Color.clear
                 .contentShape(Rectangle())
                 .onTapGesture(perform: onClose)

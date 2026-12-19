@@ -1,46 +1,36 @@
 import DoraemonDomain
 import SwiftUI
 
-// MARK: - Screen
-
-/// Doraemon's single screen: add text, pick what you want done, press the button.
 struct WorkbenchView: View {
     @Bindable var viewModel: WorkbenchViewModel
+    @State private var showsPolished = false
 
     var body: some View {
-        ScrollViewReader { proxy in
-            ScrollView {
-                VStack(spacing: 18) {
-                    if viewModel.isOfflineDemo {
-                        DemoBanner { viewModel.setOfflineDemo(false) }
-                    } else if let note = viewModel.unavailabilityNote {
-                        UnavailableBanner(message: note) { viewModel.setOfflineDemo(true) }
-                    }
-
-                    ComposerCardView(viewModel: viewModel)
-                    OptionsPanel(viewModel: viewModel)
-
-                    if viewModel.isGenerating || !viewModel.resultText.isEmpty || viewModel.errorMessage != nil {
-                        ResultCardView(viewModel: viewModel)
-                            .id("result")
-                    }
+        ScrollView {
+            VStack(spacing: 18) {
+                if viewModel.isOfflineDemo {
+                    DemoBanner { viewModel.setOfflineDemo(false) }
+                } else if let note = viewModel.unavailabilityNote {
+                    UnavailableBanner(message: note) { viewModel.setOfflineDemo(true) }
                 }
-                .padding(.horizontal, 16)
-                .padding(.top, 12)
-                .padding(.bottom, 24)
+
+                ComposerCardView(viewModel: viewModel, showsPolished: $showsPolished)
             }
-            .scrollDismissesKeyboard(.interactively)
-            .onChange(of: viewModel.isGenerating) { _, generating in
-                guard generating else { return }
-                withAnimation(.easeInOut) {
-                    proxy.scrollTo("result", anchor: .top)
-                }
-            }
+            .padding(.horizontal, 16)
+            .padding(.top, 12)
+            .padding(.bottom, 24)
         }
+        .scrollDismissesKeyboard(.interactively)
         .background { ScreenBackground() }
         .toolbar(.hidden, for: .navigationBar)
         .safeAreaInset(edge: .bottom) {
-            RunBar(viewModel: viewModel)
+            OptionsDock(viewModel: viewModel)
+        }
+        .onChange(of: viewModel.isGenerating) { _, generating in
+            if generating { showsPolished = true }
+        }
+        .onChange(of: viewModel.hasResult) { _, hasResult in
+            if !hasResult { showsPolished = false }
         }
         .task {
             await viewModel.refreshAvailability()
@@ -48,62 +38,95 @@ struct WorkbenchView: View {
     }
 }
 
-// MARK: - Options
-
-/// Every option group, with chips wrapping onto as many lines as they need.
-private struct OptionsPanel: View {
+private struct OptionsDock: View {
     @Bindable var viewModel: WorkbenchViewModel
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 22) {
-            ForEach(WorkbenchOptionGroup.allCases) { group in
-                OptionGroupRow(group: group, viewModel: viewModel)
-            }
+        HStack(alignment: .center, spacing: 0) {
+            DockMenu(group: .fix, viewModel: viewModel)
+            DockMenu(group: .tone, viewModel: viewModel)
+            PolishButton(viewModel: viewModel)
+                .frame(maxWidth: .infinity)
+                .offset(y: -14)
+            DockMenu(group: .shape, viewModel: viewModel)
+            DockMenu(group: .extras, viewModel: viewModel)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 4)
+        .background(
+            Color(.secondarySystemGroupedBackground),
+            in: RoundedRectangle(cornerRadius: 26, style: .continuous)
+        )
+        .shadow(color: .black.opacity(0.08), radius: 12, y: 4)
+        .padding(.horizontal, 16)
+        .padding(.top, 22)
+        .padding(.bottom, 6)
     }
 }
 
-private struct OptionGroupRow: View {
+private struct DockMenu: View {
     let group: WorkbenchOptionGroup
     @Bindable var viewModel: WorkbenchViewModel
 
+    private var options: [WorkbenchOption] {
+        group.options(for: viewModel.goal)
+    }
+
+    private var active: [WorkbenchOption] {
+        options.filter { viewModel.selectedOptions.contains($0) }
+    }
+
+    private var title: String {
+        switch group {
+        case .fix: return "Fix"
+        case .tone: return "Tone"
+        case .shape: return "Length"
+        case .extras: return "Extras"
+        }
+    }
+
+    private var icon: String {
+        switch group {
+        case .fix: return "wand.and.stars"
+        case .tone: return "face.smiling"
+        case .shape: return "text.alignleft"
+        case .extras: return "plus.circle"
+        }
+    }
+
     var body: some View {
-        let options = group.options(for: viewModel.goal)
         if !options.isEmpty {
-            VStack(alignment: .leading, spacing: 10) {
-                SectionLabel(text: group.title)
-                // Chips wrap onto extra lines, so nothing is hidden off-screen.
-                FlowLayout(spacing: 8) {
-                    ForEach(options) { option in
-                        OptionChip(
-                            option: option,
-                            isOn: viewModel.selectedOptions.contains(option)
-                        ) {
-                            viewModel.toggle(option)
+            Menu {
+                ForEach(options) { option in
+                    Button {
+                        viewModel.toggle(option)
+                    } label: {
+                        if viewModel.selectedOptions.contains(option) {
+                            Label(option.title, systemImage: "checkmark")
+                        } else {
+                            Text(option.title)
                         }
                     }
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
+            } label: {
+                VStack(spacing: 3) {
+                    Image(systemName: icon)
+                        .font(.title3)
+                    Text(title)
+                        .font(.caption2.weight(.semibold))
+                }
+                .foregroundStyle(active.isEmpty ? Color.secondary : Color.doraemonBlue)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 8)
+                .contentShape(Rectangle())
             }
+            .accessibilityLabel(title)
+            .accessibilityValue(active.isEmpty ? "None" : active.map(\.title).joined(separator: ", "))
         }
     }
 }
 
-private struct SectionLabel: View {
-    let text: String
-
-    var body: some View {
-        Text(text.uppercased())
-            .font(.caption.weight(.semibold))
-            .foregroundStyle(.secondary)
-            .tracking(0.6)
-    }
-}
-
-// MARK: - Run bar
-
-private struct RunBar: View {
+private struct PolishButton: View {
     @Bindable var viewModel: WorkbenchViewModel
 
     private var isEnabled: Bool {
@@ -118,35 +141,28 @@ private struct RunBar: View {
                 viewModel.run()
             }
         } label: {
-            HStack(spacing: 8) {
-                Image(systemName: viewModel.isGenerating ? "stop.fill" : "sparkles")
-                Text(viewModel.isGenerating ? "Stop" : viewModel.goal.runTitle)
-            }
-            .font(.headline)
-            .foregroundStyle(.white)
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 16)
-            .background(
-                LinearGradient(
-                    colors: [Color.doraemonBlue, Color.doraemonDeepBlue],
-                    startPoint: .top,
-                    endPoint: .bottom
-                ),
-                in: Capsule()
-            )
-            .opacity(isEnabled ? 1 : 0.45)
+            Image(systemName: viewModel.isGenerating ? "stop.fill" : "sparkles")
+                .font(.title2.weight(.semibold))
+                .foregroundStyle(.white)
+                .frame(width: 60, height: 60)
+                .background(
+                    LinearGradient(
+                        colors: [Color.doraemonBlue, Color.doraemonDeepBlue],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    ),
+                    in: Circle()
+                )
+                .overlay(Circle().strokeBorder(Color(.systemGroupedBackground), lineWidth: 4))
+                .shadow(color: Color.doraemonBlue.opacity(0.35), radius: 10, y: 5)
+                .opacity(isEnabled ? 1 : 0.45)
         }
         .buttonStyle(.plain)
         .disabled(!isEnabled)
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
-        .background(.bar)
+        .accessibilityLabel(viewModel.isGenerating ? "Stop" : "Polish text")
     }
 }
 
-// MARK: - Banners
-
-/// Shown when Apple Intelligence isn't available, e.g. in the simulator.
 private struct UnavailableBanner: View {
     let message: String
     let useOfflineDemo: () -> Void

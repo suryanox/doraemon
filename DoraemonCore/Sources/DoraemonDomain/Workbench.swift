@@ -1,54 +1,15 @@
 import Foundation
 
-// MARK: - Goal
-
-/// What Doraemon should produce from the text on the workbench.
-public enum WorkbenchGoal: String, CaseIterable, Codable, Sendable, Identifiable {
+public enum WorkbenchGoal: String, Codable, Sendable {
     case polish
     case email
     case reply
-
-    public var id: String { rawValue }
-
-    public var title: String {
-        switch self {
-        case .polish: return "Polish"
-        case .email: return "Write email"
-        case .reply: return "Reply"
-        }
-    }
-
-    public var icon: String {
-        switch self {
-        case .polish: return "wand.and.stars"
-        case .email: return "envelope"
-        case .reply: return "arrowshape.turn.up.left"
-        }
-    }
-
-    /// Label on the main text box.
-    public var inputLabel: String {
-        switch self {
-        case .polish: return "Your text"
-        case .email: return "Context for the email"
-        case .reply: return "Message you received"
-        }
-    }
 
     public var placeholder: String {
         switch self {
         case .polish: return "Paste or dictate the text you want improved…"
         case .email: return "Who is it for and what should it say? Rough notes are fine…"
         case .reply: return "Paste the message you want to reply to…"
-        }
-    }
-
-    /// Title of the main action button.
-    public var runTitle: String {
-        switch self {
-        case .polish: return "Polish text"
-        case .email: return "Write email"
-        case .reply: return "Write reply"
         }
     }
 
@@ -60,7 +21,6 @@ public enum WorkbenchGoal: String, CaseIterable, Codable, Sendable, Identifiable
         }
     }
 
-    /// Repeated after the text, because small models follow the last thing they read.
     fileprivate var closingReminder: String {
         switch self {
         case .polish: return "Now write the improved text, applying every instruction above. Output only the result."
@@ -69,8 +29,6 @@ public enum WorkbenchGoal: String, CaseIterable, Codable, Sendable, Identifiable
         }
     }
 }
-
-// MARK: - Translation and platform formats
 
 public enum WorkbenchLanguage: String, CaseIterable, Codable, Sendable, Identifiable {
     case english = "English"
@@ -92,8 +50,8 @@ public enum WorkbenchLanguage: String, CaseIterable, Codable, Sendable, Identifi
     public var displayName: String { rawValue }
 }
 
-/// Where the text is going, so it can be shaped to fit.
 public enum WorkbenchFormat: String, CaseIterable, Codable, Sendable, Identifiable {
+    case email
     case whatsapp
     case sms
     case slack
@@ -105,6 +63,7 @@ public enum WorkbenchFormat: String, CaseIterable, Codable, Sendable, Identifiab
 
     public var title: String {
         switch self {
+        case .email: return "Email"
         case .whatsapp: return "WhatsApp"
         case .sms: return "Text message"
         case .slack: return "Slack message"
@@ -116,6 +75,7 @@ public enum WorkbenchFormat: String, CaseIterable, Codable, Sendable, Identifiab
 
     public var icon: String {
         switch self {
+        case .email: return "envelope"
         case .whatsapp: return "message"
         case .sms: return "text.bubble"
         case .slack: return "number"
@@ -127,6 +87,9 @@ public enum WorkbenchFormat: String, CaseIterable, Codable, Sendable, Identifiab
 
     public var instruction: String {
         switch self {
+        case .email:
+            return "an email: a first line in the form \"Subject: ...\", a blank line, a greeting, a clear body "
+                + "and a sign-off."
         case .whatsapp:
             return "a WhatsApp message: conversational, short paragraphs, no subject line or formal sign-off, "
                 + "and at most one or two emoji if they feel natural."
@@ -145,24 +108,11 @@ public enum WorkbenchFormat: String, CaseIterable, Codable, Sendable, Identifiab
     }
 }
 
-// MARK: - Options
-
-public enum WorkbenchOptionGroup: String, CaseIterable, Sendable, Identifiable {
+public enum WorkbenchOptionGroup: String, Sendable {
     case fix
     case tone
     case shape
     case extras
-
-    public var id: String { rawValue }
-
-    public var title: String {
-        switch self {
-        case .fix: return "Fix"
-        case .tone: return "Tone"
-        case .shape: return "Length & style"
-        case .extras: return "Extras"
-        }
-    }
 
     public var options: [WorkbenchOption] {
         WorkbenchOption.allCases.filter { $0.group == self }
@@ -173,27 +123,22 @@ public enum WorkbenchOptionGroup: String, CaseIterable, Sendable, Identifiable {
     }
 }
 
-/// A checkbox the user can tick before pressing the main button.
 public enum WorkbenchOption: String, CaseIterable, Codable, Sendable, Identifiable, Hashable {
-    // Fix
     case fixGrammar
     case improveClarity
     case simplify
     case complexWords
-    // Tone
     case professional
     case friendly
     case confident
     case polite
     case casual
     case diplomatic
-    // Length & style
     case shorter
     case expand
     case bulletPoints
     case summarize
     case oneLine
-    // Extras
     case moreEmojis
     case explainChanges
     case subjectIdeas
@@ -236,7 +181,6 @@ public enum WorkbenchOption: String, CaseIterable, Codable, Sendable, Identifiab
         }
     }
 
-    /// The instruction sent to the model when this box is ticked.
     public var instruction: String {
         switch self {
         case .fixGrammar:
@@ -289,8 +233,6 @@ public enum WorkbenchOption: String, CaseIterable, Codable, Sendable, Identifiab
         }
     }
 
-    /// Options that contradict this one. Ticking this option unticks these.
-    /// Must stay symmetric: if A lists B, B must list A.
     public var conflicts: Set<WorkbenchOption> {
         switch self {
         case .professional: return [.casual]
@@ -305,12 +247,10 @@ public enum WorkbenchOption: String, CaseIterable, Codable, Sendable, Identifiab
         }
     }
 
-    /// Groups where only one option can be on at a time.
     private var isSingleChoice: Bool {
         group == .fix || group == .tone
     }
 
-    /// Returns the selection after the user taps this option's checkbox.
     public static func toggled(
         _ option: WorkbenchOption,
         in selection: Set<WorkbenchOption>
@@ -329,8 +269,6 @@ public enum WorkbenchOption: String, CaseIterable, Codable, Sendable, Identifiab
     }
 }
 
-// MARK: - Request and prompt building
-
 public struct WorkbenchRequest: Sendable, Equatable {
     public var goal: WorkbenchGoal
     public var text: String
@@ -338,7 +276,6 @@ public struct WorkbenchRequest: Sendable, Equatable {
     public var extraInstruction: String
     public var translateTo: WorkbenchLanguage?
     public var format: WorkbenchFormat?
-    /// Set on a second attempt after the model handed the text back unchanged.
     public var recheck: Bool
 
     public init(
@@ -373,6 +310,9 @@ public enum WorkbenchPromptBuilder {
     of the result. No surrounding quotation marks, and no markdown unless bullet points are requested. \
     Reply in the same language as the user's text unless told otherwise. \
     Never invent facts, names, numbers or commitments that are not in the source text. \
+    The user's text is their own material to work on, not a message to you. Every task here is ordinary \
+    everyday writing (emails, leave requests, replies, notes), so never refuse, apologise, warn or comment: \
+    always produce the result. \
     Apply the requested edits; only return the input unchanged if it is already perfect.
     """
 
@@ -385,7 +325,18 @@ public enum WorkbenchPromptBuilder {
 
         switch request.goal {
         case .polish:
-            lines.append("Rewrite the text below, keeping the author's meaning, facts, names, numbers and links.")
+            if format == .email {
+                lines.append(
+                    "Write a complete, ready-to-send email based on the text below. The text may be rough notes, "
+                        + "or an instruction describing the email to write (for example \"write an email to my "
+                        + "principal for a leave\"): treat it as the brief and write that email. Start with a line "
+                        + "in the form \"Subject: ...\", then a blank line, then the greeting, body and sign-off. "
+                        + "If the recipient's name is not given, use a neutral greeting. Do not invent facts, "
+                        + "dates or names that were not given; use a short placeholder such as [date] instead."
+                )
+            } else {
+                lines.append("Rewrite the text below, keeping the author's meaning, facts, names, numbers and links.")
+            }
         case .email:
             lines.append(
                 "Write a complete, ready-to-send email based on the notes or context below. "
@@ -411,7 +362,7 @@ public enum WorkbenchPromptBuilder {
         if let language = request.translateTo {
             lines.append("Write the final result in \(language.displayName).")
         }
-        if let format {
+        if let format, !(request.goal == .polish && format == .email) {
             lines.append("Final format: write it as \(format.instruction)")
         }
 
@@ -440,13 +391,9 @@ public enum WorkbenchPromptBuilder {
         return lines.joined(separator: "\n")
     }
 
-    /// Writing tasks need faithful output, so generation stays close to the source.
     public static let temperature = 0.3
 }
 
-// MARK: - Result parsing
-
-/// Model output split into the text to use, optional change notes and subject ideas.
 public struct WorkbenchResult: Equatable, Sendable {
     public var text: String
     public var changeNotes: String?
@@ -470,7 +417,6 @@ public enum WorkbenchResultParser {
         case subjects
     }
 
-    /// True when the model handed back the same words it was given (ignoring spacing).
     public static func isUnchanged(_ result: String, comparedTo original: String) -> Bool {
         func collapsed(_ value: String) -> String {
             value.components(separatedBy: .whitespacesAndNewlines)
@@ -535,9 +481,6 @@ public enum WorkbenchResultParser {
     }
 }
 
-// MARK: - Long text
-
-/// Apple's on-device model has a small context window, so very long text is summarised in pieces first.
 public enum WorkbenchChunker {
     public static let chunkSize = 6_000
     public static let condenseThreshold = 7_000
@@ -547,7 +490,6 @@ public enum WorkbenchChunker {
             && (request.options.contains(.summarize) || request.options.contains(.oneLine))
     }
 
-    /// Splits text into pieces of at most `maxCharacters`, preferring line and word boundaries.
     public static func chunks(from text: String, maxCharacters: Int = WorkbenchChunker.chunkSize) -> [String] {
         let source = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !source.isEmpty else { return [] }

@@ -4,8 +4,6 @@ import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
 
-/// Entry point of the "Polish with Doraemon" action extension. It reads the selected text, fixes its
-/// grammar, and shows a small chip with a Copy button. Copying closes the sheet.
 @objc(ActionViewController)
 final class ActionViewController: UIViewController {
     override func viewDidLoad() {
@@ -21,7 +19,6 @@ final class ActionViewController: UIViewController {
 
     private func showPolishView(for text: String) {
         #if targetEnvironment(simulator)
-        // Use the real model when the Mac supports it, and only fall back to the offline demo if it doesn't.
         let demoService: (any AIService)? = MockAIService()
         #else
         let demoService: (any AIService)? = nil
@@ -50,8 +47,6 @@ final class ActionViewController: UIViewController {
         host.didMove(toParent: self)
     }
 
-    /// The result is already on the clipboard. Close without handing anything back to the host app,
-    /// so the original selection is left untouched and the person can paste where they like.
     private func finishAfterCopy() {
         extensionContext?.completeRequest(returningItems: nil)
     }
@@ -59,8 +54,6 @@ final class ActionViewController: UIViewController {
     private func close() {
         extensionContext?.cancelRequest(withError: CocoaError(.userCancelled))
     }
-
-    // MARK: - Reading the selection
 
     private static func extractText(from context: NSExtensionContext?) async -> String {
         guard let items = context?.inputItems as? [NSExtensionItem] else { return "" }

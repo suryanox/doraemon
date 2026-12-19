@@ -1,8 +1,7 @@
 import DoraemonDomain
 import SwiftUI
 
-/// The result card: streamed output plus subject ideas, change notes and actions.
-struct ResultCardView: View {
+struct ResultContentView: View {
     @Bindable var viewModel: WorkbenchViewModel
     @State private var showsChanges = true
 
@@ -10,11 +9,12 @@ struct ResultCardView: View {
         let result = viewModel.parsedResult
 
         VStack(alignment: .leading, spacing: 14) {
-            header
-
             if result.text.isEmpty && viewModel.isGenerating {
-                Text(viewModel.progressNote ?? "Working on it…")
-                    .foregroundStyle(.secondary)
+                HStack(spacing: 10) {
+                    ProgressView()
+                    Text(viewModel.progressNote ?? "Working on it…")
+                        .foregroundStyle(.secondary)
+                }
             } else if !result.text.isEmpty {
                 if viewModel.lastRunHighlightsChanges {
                     Text(AttributedString.highlightingChanges(original: viewModel.lastRunInput, result: result.text))
@@ -61,25 +61,11 @@ struct ResultCardView: View {
             }
 
             if !viewModel.isGenerating && !result.text.isEmpty {
+                Spacer(minLength: 0)
                 actions(for: result)
             }
         }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .doraemonCard()
-        .transition(.opacity.combined(with: .move(edge: .bottom)))
-    }
-
-    private var header: some View {
-        HStack {
-            Label("Result", systemImage: "sparkles")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(Color.doraemonBlue)
-            Spacer()
-            if viewModel.isGenerating {
-                ProgressView().controlSize(.small)
-            }
-        }
+        .frame(maxWidth: .infinity, alignment: .topLeading)
     }
 
     private func subjectIdeas(_ ideas: [String]) -> some View {

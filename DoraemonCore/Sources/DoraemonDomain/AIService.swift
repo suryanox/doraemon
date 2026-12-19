@@ -1,6 +1,5 @@
 import Foundation
 
-/// Explicit errors surfaced while generating text.
 public enum AIServiceError: Error, LocalizedError, Sendable, Equatable {
     case providerUnavailable(String)
     case emptyPrompt
@@ -21,9 +20,7 @@ public enum AIServiceError: Error, LocalizedError, Sendable, Equatable {
     }
 }
 
-/// Text generation backend. Doraemon uses Apple's on-device model, plus an offline demo for the simulator.
 public protocol AIService: Sendable {
-    /// `nil` when the model is ready, otherwise a human-readable reason it can't be used.
     var unavailabilityReason: String? { get async }
 
     func streamReply(

@@ -2,7 +2,6 @@
 import Foundation
 @preconcurrency import Speech
 
-/// Native Speech framework + AVAudioEngine live dictation service.
 @MainActor
 public final class AppleSpeechInputService: SpeechInputService {
     public private(set) var state: SpeechInputState = .idle {

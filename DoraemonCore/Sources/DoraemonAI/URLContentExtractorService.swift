@@ -1,7 +1,6 @@
 import DoraemonDomain
 import Foundation
 
-/// Fetches lightweight text context from an HTTP/HTTPS URL for summarization.
 public final class URLSessionURLContentExtractor: URLContentExtractor, Sendable {
     private let session: URLSession
     private let maxSnippetLength: Int

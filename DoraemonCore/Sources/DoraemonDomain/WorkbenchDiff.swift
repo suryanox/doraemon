@@ -1,11 +1,8 @@
 import Foundation
 
-/// Word-level comparison between the original text and the model's result.
-/// Used to highlight what changed, and to say plainly how much did.
 public enum WorkbenchDiff {
     public struct Token: Equatable, Sendable {
         public let text: String
-        /// True for a word in the result that is new or different from the original.
         public let isChanged: Bool
 
         public init(text: String, isChanged: Bool) {
@@ -14,8 +11,6 @@ public enum WorkbenchDiff {
         }
     }
 
-    /// The result split into words and spacing (spacing is kept so line breaks survive),
-    /// with every word that differs from the original flagged.
     public static func tokens(original: String, result: String) -> [Token] {
         let inserted = insertedWordIndices(original: original, result: result)
 
@@ -48,7 +43,6 @@ public enum WorkbenchDiff {
         return tokens
     }
 
-    /// How many words in the result are new or different.
     public static func changedWordCount(original: String, result: String) -> Int {
         insertedWordIndices(original: original, result: result).count
     }

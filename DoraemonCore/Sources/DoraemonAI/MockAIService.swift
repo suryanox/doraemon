@@ -1,8 +1,6 @@
 import DoraemonDomain
 import Foundation
 
-/// Offline stand-in for the on-device model, for trying the UI where Apple Intelligence isn't available
-/// (such as the simulator) and for tests. It echoes the source text and follows Doraemon's output formats.
 public final class MockAIService: AIService, Sendable {
     private let simulatedDelayNanoseconds: UInt64
 
@@ -49,7 +47,6 @@ public final class MockAIService: AIService, Sendable {
         }
     }
 
-    /// Builds a placeholder reply in whatever format the prompt asked for.
     public static func demoReply(for prompt: String) -> String {
         let source = sourceText(in: prompt)
 
@@ -63,7 +60,6 @@ public final class MockAIService: AIService, Sendable {
         return reply
     }
 
-    /// The text between the closing pair of triple quotes that Doraemon's prompts end with.
     private static func sourceText(in prompt: String) -> String {
         let parts = prompt.components(separatedBy: "\"\"\"")
         guard parts.count >= 3 else { return prompt.trimmingCharacters(in: .whitespacesAndNewlines) }

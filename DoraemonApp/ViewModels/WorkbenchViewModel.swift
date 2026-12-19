@@ -5,13 +5,11 @@ import Foundation
 import Observation
 import UIKit
 
-/// Drives the Doraemon workbench: text in, tick some boxes, get polished text out.
 @MainActor
 @Observable
 final class WorkbenchViewModel {
     private(set) var goal: WorkbenchGoal = .polish
     var inputText: String = ""
-    var extraInstruction: String = ""
     var translationLanguage: WorkbenchLanguage?
     var format: WorkbenchFormat?
     private(set) var selectedOptions: Set<WorkbenchOption> = [.fixGrammar]
@@ -19,25 +17,17 @@ final class WorkbenchViewModel {
     private(set) var resultText: String = ""
     private(set) var isGenerating: Bool = false
     private(set) var progressNote: String?
-    /// The text the current result was made from, so changes can be highlighted.
     private(set) var lastRunInput: String = ""
-    /// Whether the current result is an edit of the input, so its differences are worth highlighting.
     private(set) var lastRunHighlightsChanges = false
-    /// Identifies the current generation, so a cancelled one can never write into a newer one.
     private var runID = 0
     private(set) var copiedKey: String?
     private(set) var isDictating: Bool = false
     private(set) var audioLevel: Double = 0
     var errorMessage: String?
 
-    /// Why Apple's on-device model can't be used right now, if it can't.
     private(set) var unavailabilityNote: String?
-
-    /// Placeholder replies for trying the screens where Apple Intelligence isn't available (e.g. the simulator).
-    /// Not saved: it resets every launch.
     private(set) var isOfflineDemo = false
 
-    /// Options that were ticked when the current result was requested, used to parse it.
     private var lastRunOptions: Set<WorkbenchOption> = []
 
     private let handoffStore: HandoffStore
@@ -69,15 +59,16 @@ final class WorkbenchViewModel {
         }
     }
 
-    // MARK: - State
-
     var canRun: Bool {
         !isGenerating && !inputText.trimmed.isEmpty
     }
 
-    /// The model output split into text, change notes and subject ideas.
     var parsedResult: WorkbenchResult {
         WorkbenchResultParser.parse(resultText, options: lastRunOptions)
+    }
+
+    var hasResult: Bool {
+        isGenerating || !resultText.isEmpty
     }
 
     func setGoal(_ newGoal: WorkbenchGoal) {
@@ -107,8 +98,6 @@ final class WorkbenchViewModel {
         isOfflineDemo = enabled
     }
 
-    // MARK: - Running
-
     func run() {
         guard canRun else { return }
         if isDictating { stopDictation() }
@@ -134,7 +123,6 @@ final class WorkbenchViewModel {
             goal: goal,
             text: inputText,
             options: selectedOptions,
-            extraInstruction: extraInstruction,
             translateTo: translationLanguage,
             format: format
         )
@@ -162,8 +150,6 @@ final class WorkbenchViewModel {
             }
             progressNote = nil
 
-            // Small on-device models sometimes hand the text straight back. If that happens, ask once more
-            // with a stronger instruction before concluding the text is already fine.
             var attempt = 0
             while true {
                 effective.recheck = attempt > 0
@@ -178,7 +164,6 @@ final class WorkbenchViewModel {
                     guard id == runID, !Task.isCancelled else { return }
                     resultText.append(delta)
                 }
-                // A cancelled stream simply ends, so confirm this run is still the current one.
                 guard id == runID, !Task.isCancelled else { return }
                 resultText = resultText.trimmed
 
@@ -209,7 +194,6 @@ final class WorkbenchViewModel {
         }
     }
 
-    /// Summarises very long text in pieces so it fits the on-device model's context window.
     private func condense(_ text: String, service: any AIService) async throws -> String {
         let chunks = WorkbenchChunker.chunks(from: text)
         var partials: [String] = []
@@ -228,8 +212,6 @@ final class WorkbenchViewModel {
         return partials.joined(separator: "\n\n")
     }
 
-    // MARK: - Result actions
-
     func copy(_ text: String, key: String) {
         guard !text.isEmpty else { return }
         UIPasteboard.general.string = text
@@ -241,7 +223,6 @@ final class WorkbenchViewModel {
         }
     }
 
-    /// Moves a result back into the input box so another round of options can be applied.
     func refine(with text: String) {
         guard !text.isEmpty else { return }
         inputText = text
@@ -250,21 +231,6 @@ final class WorkbenchViewModel {
         setGoal(.polish)
         HapticFeedback.selection()
     }
-
-    // MARK: - Input helpers
-
-    func pasteFromClipboard() {
-        guard let pasted = UIPasteboard.general.string?.trimmed, !pasted.isEmpty else {
-            errorMessage = "Clipboard is empty."
-            HapticFeedback.notification(.warning)
-            return
-        }
-        errorMessage = nil
-        inputText = inputText.trimmed.isEmpty ? pasted : inputText + "\n" + pasted
-        HapticFeedback.impact(.light)
-    }
-
-    // MARK: - Dictation
 
     func toggleDictation() {
         if isDictating {
@@ -329,8 +295,6 @@ final class WorkbenchViewModel {
         return base + separator + spoken
     }
 
-    // MARK: - Entry points (Share sheet, Control Center, Shortcuts, Action Button)
-
     func handleQuickAction(_ action: QuickActionRequest) {
         switch action {
         case .open(let text):
@@ -371,7 +335,6 @@ final class WorkbenchViewModel {
     private func resetOutputStyle() {
         translationLanguage = nil
         format = nil
-        extraInstruction = ""
     }
 
     private func loadClipboardReplacingInput() -> Bool {

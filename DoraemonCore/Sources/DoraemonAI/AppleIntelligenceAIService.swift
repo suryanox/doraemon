@@ -5,7 +5,6 @@ import Foundation
 import FoundationModels
 #endif
 
-/// Apple's free on-device model (FoundationModels, iOS 26+).
 public final class AppleIntelligenceAIService: AIService, Sendable {
     public init() {}
 

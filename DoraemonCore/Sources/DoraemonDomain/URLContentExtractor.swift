@@ -1,6 +1,5 @@
 import Foundation
 
-/// Extracted summary-ready text from a submitted web URL.
 public struct ExtractedURLContent: Sendable, Equatable {
     public let url: URL
     public let title: String?
@@ -20,7 +19,6 @@ public struct ExtractedURLContent: Sendable, Equatable {
     }
 }
 
-/// Fetches and normalizes readable context for a URL submitted to Doraemon.
 public protocol URLContentExtractor: Sendable {
     func extractContent(from url: URL) async -> ExtractedURLContent
 }
