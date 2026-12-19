@@ -138,10 +138,6 @@ struct ResultCardView: View {
                     )
                 }
 
-                ShareLink(item: result.text) {
-                    ResultActionLabel(title: "Share", icon: "square.and.arrow.up")
-                }
-
                 Button {
                     viewModel.refine(with: result.text)
                 } label: {
@@ -188,10 +184,6 @@ private struct VariantCard: View {
                             title: viewModel.copiedKey == key ? "Copied" : "Copy",
                             icon: viewModel.copiedKey == key ? "checkmark" : "doc.on.doc"
                         )
-                    }
-
-                    ShareLink(item: variant.text) {
-                        ResultActionLabel(title: "Share", icon: "square.and.arrow.up")
                     }
 
                     Button {

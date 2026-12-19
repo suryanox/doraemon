@@ -4,8 +4,8 @@ import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
 
-/// Entry point of the "Polish with Doraemon" share sheet extension. It reads the selected text and shows the
-/// polish sheet, where the result can be copied and pasted back over the selection.
+/// Entry point of the "Polish with Doraemon" action extension. It reads the selected text, shows the
+/// polish sheet, and can hand the result back to the app the text came from.
 @objc(ActionViewController)
 final class ActionViewController: UIViewController {
     override func viewDidLoad() {
@@ -33,7 +33,7 @@ final class ActionViewController: UIViewController {
         )
         let root = PolishView(
             viewModel: viewModel,
-            onCopyAndClose: { [weak self] result in self?.finish(with: result) },
+            onReplace: { [weak self] result in self?.finish(with: result) },
             onClose: { [weak self] in self?.close() }
         )
 
@@ -50,11 +50,16 @@ final class ActionViewController: UIViewController {
         host.didMove(toParent: self)
     }
 
-    /// Copies the polished text and closes the sheet. iOS doesn't let a share sheet replace text in the app
-    /// it came from, so the text is pasted over the selection by hand.
+    /// Hands the polished text back to the app it came from. Only some apps swap it in for the selection
+    /// (Safari doesn't), so it is also copied to the clipboard as a fallback.
     private func finish(with text: String) {
         UIPasteboard.general.string = text
-        extensionContext?.completeRequest(returningItems: nil)
+
+        let item = NSExtensionItem()
+        item.attachments = [
+            NSItemProvider(item: text as NSString, typeIdentifier: UTType.plainText.identifier)
+        ]
+        extensionContext?.completeRequest(returningItems: [item])
     }
 
     private func close() {

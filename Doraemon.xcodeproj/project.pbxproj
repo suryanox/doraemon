@@ -34,6 +34,7 @@
 		5E1A0B7C2D4F6A8091C3D00A /* DoraemonPolish.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 5E1A0B7C2D4F6A8091C3D009 /* DoraemonPolish.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		5E1A0B7C2D4F6A8091C3D010 /* DoraemonDomain in Frameworks */ = {isa = PBXBuildFile; productRef = 5E1A0B7C2D4F6A8091C3D012 /* DoraemonDomain */; };
 		5E1A0B7C2D4F6A8091C3D011 /* DoraemonAI in Frameworks */ = {isa = PBXBuildFile; productRef = 5E1A0B7C2D4F6A8091C3D013 /* DoraemonAI */; };
+		5E1A0B7C2D4F6A8091C3D01A /* Assets.xcassets in Sources/Resources */ = {isa = PBXBuildFile; fileRef = 5E1A0B7C2D4F6A8091C3D019 /* Assets.xcassets */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -101,6 +102,7 @@
 		5E1A0B7C2D4F6A8091C3D006 /* PolishView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "PolishView.swift"; path = "DoraemonPolish/PolishView.swift"; sourceTree = "<group>"; };
 		5E1A0B7C2D4F6A8091C3D008 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = "Info.plist"; path = "DoraemonPolish/Info.plist"; sourceTree = "<group>"; };
 		5E1A0B7C2D4F6A8091C3D009 /* DoraemonPolish.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = DoraemonPolish.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		5E1A0B7C2D4F6A8091C3D019 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = "Assets.xcassets"; path = "DoraemonPolish/Assets.xcassets"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -211,6 +213,7 @@
 				5E1A0B7C2D4F6A8091C3D004 /* ActionViewController.swift */,
 				5E1A0B7C2D4F6A8091C3D006 /* PolishView.swift */,
 				5E1A0B7C2D4F6A8091C3D008 /* Info.plist */,
+				5E1A0B7C2D4F6A8091C3D019 /* Assets.xcassets */,
 			);
 			name = DoraemonPolish;
 			sourceTree = "<group>";
@@ -383,6 +386,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				5E1A0B7C2D4F6A8091C3D01A /* Assets.xcassets in Sources/Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

@@ -150,7 +150,7 @@ final class PolishViewModel {
 
 struct PolishView: View {
     @Bindable var viewModel: PolishViewModel
-    let onCopyAndClose: (String) -> Void
+    let onReplace: (String) -> Void
     let onClose: () -> Void
 
     var body: some View {
@@ -284,7 +284,7 @@ struct PolishView: View {
     private var actionBar: some View {
         VStack(spacing: 8) {
             if showsResultActions {
-                Text("Close, then long-press your selection and tap Paste.")
+                Text("Replace also copies the text. If the app doesn't swap it in, just paste.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
@@ -300,8 +300,8 @@ struct PolishView: View {
                         prominent: false
                     ) { viewModel.copyResult() }
 
-                    barButton("Copy & close", icon: "doc.on.doc", prominent: true) {
-                        onCopyAndClose(viewModel.resultText)
+                    barButton("Replace", icon: "arrow.left.arrow.right", prominent: true) {
+                        onReplace(viewModel.resultText)
                     }
                 } else {
                     barButton("Polish", icon: "sparkles", prominent: true) { viewModel.run() }
