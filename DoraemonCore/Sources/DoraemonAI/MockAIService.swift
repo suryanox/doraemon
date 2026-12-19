@@ -53,12 +53,6 @@ public final class MockAIService: AIService, Sendable {
     public static func demoReply(for prompt: String) -> String {
         let source = sourceText(in: prompt)
 
-        if let labels = versionLabels(in: prompt) {
-            return labels.enumerated()
-                .map { "Option \($0.offset + 1): \($0.element)\n[Demo] \(source)" }
-                .joined(separator: "\n\n")
-        }
-
         var reply = "[Demo] \(source)"
         if prompt.contains("Subject ideas:") {
             reply += "\n\nSubject ideas:\n1. Quick update\n2. A note for you\n3. Following up"
@@ -74,17 +68,5 @@ public final class MockAIService: AIService, Sendable {
         let parts = prompt.components(separatedBy: "\"\"\"")
         guard parts.count >= 3 else { return prompt.trimmingCharacters(in: .whitespacesAndNewlines) }
         return parts[parts.count - 2].trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-
-    private static func versionLabels(in prompt: String) -> [String]? {
-        guard prompt.contains("\"Option 1: ") else { return nil }
-        return (1...3).map { number in
-            let marker = "\"Option \(number): "
-            guard let start = prompt.range(of: marker)?.upperBound,
-                  let end = prompt[start...].firstIndex(of: "\"") else {
-                return "Version \(number)"
-            }
-            return String(prompt[start..<end])
-        }
     }
 }

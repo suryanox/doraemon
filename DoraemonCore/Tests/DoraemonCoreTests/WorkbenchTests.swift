@@ -99,15 +99,6 @@ final class WorkbenchTests: XCTestCase {
         XCTAssertFalse(WorkbenchPromptBuilder.userPrompt(for: email).contains("LinkedIn post"))
     }
 
-    func testThreeVersionsUsesGoalSpecificLabels() {
-        let request = WorkbenchRequest(goal: .reply, text: "Can you join?", options: [.threeVersions])
-        let prompt = WorkbenchPromptBuilder.userPrompt(for: request)
-
-        XCTAssertTrue(prompt.contains("Option 1: Short"))
-        XCTAssertTrue(prompt.contains("Option 2: Warm"))
-        XCTAssertTrue(prompt.contains("Option 3: Firm"))
-    }
-
     func testUnavailableOptionsAreLeftOutOfPrompt() {
         let request = WorkbenchRequest(goal: .reply, text: "Hi", options: [.subjectIdeas])
         let prompt = WorkbenchPromptBuilder.userPrompt(for: request)
@@ -160,40 +151,6 @@ final class WorkbenchTests: XCTestCase {
     }
 
     // MARK: - Result parsing
-
-    func testParsesThreeVersions() {
-        let raw = """
-        Option 1: Short
-        Sure, Friday works.
-
-        Option 2: Warm
-        Thanks for asking! Friday works well for me.
-
-        Option 3: Firm
-        I can do Friday, but I must leave by 4.
-        """
-        let result = WorkbenchResultParser.parse(raw, options: [.threeVersions])
-
-        XCTAssertTrue(result.hasVariants)
-        XCTAssertEqual(result.variants.count, 3)
-        XCTAssertEqual(result.variants[1].label, "Warm")
-        XCTAssertEqual(result.variants[2].text, "I can do Friday, but I must leave by 4.")
-    }
-
-    func testParsesBoldedVersionHeaders() {
-        let raw = "**Option 1: Brief**\nHi Sam.\n\n**Option 2: Formal**\nDear Sam,"
-        let result = WorkbenchResultParser.parse(raw, options: [.threeVersions])
-
-        XCTAssertEqual(result.variants.map(\.label), ["Brief", "Formal"])
-    }
-
-    func testVersionsAreIgnoredWhenOptionNotTicked() {
-        let raw = "Option 1: Short\nHello"
-        let result = WorkbenchResultParser.parse(raw, options: [])
-
-        XCTAssertTrue(result.variants.isEmpty)
-        XCTAssertEqual(result.text, raw)
-    }
 
     func testSplitsOutChangeNotes() {
         let raw = "Hello there.\n\nWhat changed:\n- Fixed the greeting\n- Removed filler"

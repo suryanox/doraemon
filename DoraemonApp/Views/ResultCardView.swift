@@ -1,7 +1,7 @@
 import DoraemonDomain
 import SwiftUI
 
-/// The result card: streamed output plus versions, subject ideas, change notes and actions.
+/// The result card: streamed output plus subject ideas, change notes and actions.
 struct ResultCardView: View {
     @Bindable var viewModel: WorkbenchViewModel
     @State private var showsChanges = true
@@ -15,10 +15,6 @@ struct ResultCardView: View {
             if result.text.isEmpty && viewModel.isGenerating {
                 Text(viewModel.progressNote ?? "Working on it…")
                     .foregroundStyle(.secondary)
-            } else if result.hasVariants {
-                ForEach(result.variants) { variant in
-                    VariantCard(viewModel: viewModel, variant: variant)
-                }
             } else if !result.text.isEmpty {
                 if viewModel.lastRunHighlightsChanges {
                     Text(AttributedString.highlightingChanges(original: viewModel.lastRunInput, result: result.text))
@@ -118,88 +114,30 @@ struct ResultCardView: View {
         }
     }
 
-    @ViewBuilder
     private func actions(for result: WorkbenchResult) -> some View {
-        if result.hasVariants {
+        HStack(spacing: 8) {
+            Button {
+                viewModel.copy(result.text, key: "main")
+            } label: {
+                ResultActionLabel(
+                    title: viewModel.copiedKey == "main" ? "Copied" : "Copy",
+                    icon: viewModel.copiedKey == "main" ? "checkmark" : "doc.on.doc"
+                )
+            }
+
+            Button {
+                viewModel.refine(with: result.text)
+            } label: {
+                ResultActionLabel(title: "Refine", icon: "arrow.uturn.up")
+            }
+
             Button {
                 viewModel.run()
             } label: {
-                ResultActionLabel(title: "Try again", icon: "arrow.clockwise")
-            }
-            .buttonStyle(.plain)
-        } else {
-            HStack(spacing: 8) {
-                Button {
-                    viewModel.copy(result.text, key: "main")
-                } label: {
-                    ResultActionLabel(
-                        title: viewModel.copiedKey == "main" ? "Copied" : "Copy",
-                        icon: viewModel.copiedKey == "main" ? "checkmark" : "doc.on.doc"
-                    )
-                }
-
-                Button {
-                    viewModel.refine(with: result.text)
-                } label: {
-                    ResultActionLabel(title: "Refine", icon: "arrow.uturn.up")
-                }
-
-                Button {
-                    viewModel.run()
-                } label: {
-                    ResultActionLabel(title: "Retry", icon: "arrow.clockwise")
-                }
-            }
-            .buttonStyle(.plain)
-        }
-    }
-}
-
-// MARK: - Version card
-
-private struct VariantCard: View {
-    @Bindable var viewModel: WorkbenchViewModel
-    let variant: WorkbenchVariant
-
-    private var key: String { "variant-\(variant.number)" }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(variant.label.uppercased())
-                .font(.caption.weight(.bold))
-                .foregroundStyle(Color.doraemonBlue)
-                .tracking(0.6)
-
-            Text(variant.text)
-                .font(.body)
-                .textSelection(.enabled)
-                .frame(maxWidth: .infinity, alignment: .leading)
-
-            if !viewModel.isGenerating {
-                HStack(spacing: 8) {
-                    Button {
-                        viewModel.copy(variant.text, key: key)
-                    } label: {
-                        ResultActionLabel(
-                            title: viewModel.copiedKey == key ? "Copied" : "Copy",
-                            icon: viewModel.copiedKey == key ? "checkmark" : "doc.on.doc"
-                        )
-                    }
-
-                    Button {
-                        viewModel.refine(with: variant.text)
-                    } label: {
-                        ResultActionLabel(title: "Refine", icon: "arrow.uturn.up")
-                    }
-                }
-                .buttonStyle(.plain)
+                ResultActionLabel(title: "Retry", icon: "arrow.clockwise")
             }
         }
-        .padding(14)
-        .background(
-            Color(.tertiarySystemGroupedBackground),
-            in: RoundedRectangle(cornerRadius: 14, style: .continuous)
-        )
+        .buttonStyle(.plain)
     }
 }
 

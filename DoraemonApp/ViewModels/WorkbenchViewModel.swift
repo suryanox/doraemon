@@ -75,7 +75,7 @@ final class WorkbenchViewModel {
         !isGenerating && !inputText.trimmed.isEmpty
     }
 
-    /// The model output split into text, versions, change notes and subject ideas.
+    /// The model output split into text, change notes and subject ideas.
     var parsedResult: WorkbenchResult {
         WorkbenchResultParser.parse(resultText, options: lastRunOptions)
     }
@@ -136,7 +136,7 @@ final class WorkbenchViewModel {
         lastRunHighlightsChanges = goal == .polish
             && translationLanguage == nil
             && format == nil
-            && selectedOptions.isDisjoint(with: [.summarize, .oneLine, .actionItems, .threeVersions])
+            && selectedOptions.isDisjoint(with: [.summarize, .oneLine])
         HapticFeedback.impact(.medium)
 
         let request = WorkbenchRequest(

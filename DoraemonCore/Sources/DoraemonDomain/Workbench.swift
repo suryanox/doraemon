@@ -68,15 +68,6 @@ public enum WorkbenchGoal: String, CaseIterable, Codable, Sendable, Identifiable
         case .reply: return "Now write the reply. Output only the reply."
         }
     }
-
-    /// Labels for the three versions produced by the "3 versions" option.
-    fileprivate var variantLabels: [String] {
-        switch self {
-        case .polish: return ["Light touch", "Balanced", "Bold"]
-        case .email: return ["Brief", "Friendly", "Formal"]
-        case .reply: return ["Short", "Warm", "Firm"]
-        }
-    }
 }
 
 // MARK: - Translation and platform formats
@@ -203,8 +194,6 @@ public enum WorkbenchOption: String, CaseIterable, Codable, Sendable, Identifiab
     case oneLine
     case simplify
     // Extras
-    case actionItems
-    case threeVersions
     case explainChanges
     case subjectIdeas
 
@@ -218,7 +207,7 @@ public enum WorkbenchOption: String, CaseIterable, Codable, Sendable, Identifiab
             return .tone
         case .shorter, .expand, .bulletPoints, .summarize, .oneLine, .simplify:
             return .shape
-        case .actionItems, .threeVersions, .explainChanges, .subjectIdeas:
+        case .explainChanges, .subjectIdeas:
             return .extras
         }
     }
@@ -240,8 +229,6 @@ public enum WorkbenchOption: String, CaseIterable, Codable, Sendable, Identifiab
         case .summarize: return "TL;DR"
         case .oneLine: return "One-liner"
         case .simplify: return "Simpler words"
-        case .actionItems: return "Action items"
-        case .threeVersions: return "3 versions"
         case .explainChanges: return "Explain changes"
         case .subjectIdeas: return "Subject ideas"
         }
@@ -281,11 +268,6 @@ public enum WorkbenchOption: String, CaseIterable, Codable, Sendable, Identifiab
             return "Reduce it to a single sentence that captures the essential message."
         case .simplify:
             return "Use simple, plain words and short sentences that anyone can understand."
-        case .actionItems:
-            return "Instead of rewriting, extract every action item or to-do as a checklist: one per line starting with "
-                + "\"- [ ] \", naming the owner and deadline when they are mentioned. Output nothing else."
-        case .threeVersions:
-            return "Give exactly three distinct versions."
         case .explainChanges:
             return "After the rewritten text, add a line containing exactly \"What changed:\" followed by two to "
                 + "five short bullet points explaining the main edits you made and why."
@@ -293,16 +275,6 @@ public enum WorkbenchOption: String, CaseIterable, Codable, Sendable, Identifiab
             return "After the email, add a line containing exactly \"Subject ideas:\" followed by three alternative "
                 + "subject lines, one per line."
         }
-    }
-
-    /// Instruction adapted to the current goal (the "3 versions" labels depend on it).
-    func instruction(for goal: WorkbenchGoal) -> String {
-        guard self == .threeVersions else { return instruction }
-        let labels = goal.variantLabels
-        return "Give exactly three distinct versions. Start each with a header line in exactly this form: "
-            + "\"Option 1: \(labels[0])\", \"Option 2: \(labels[1])\", \"Option 3: \(labels[2])\", "
-            + "followed by that version's text on the following lines. "
-            + "Write nothing before Option 1 or after Option 3."
     }
 
     public func isAvailable(for goal: WorkbenchGoal) -> Bool {
@@ -322,11 +294,8 @@ public enum WorkbenchOption: String, CaseIterable, Codable, Sendable, Identifiab
         case .shorter: return [.expand]
         case .expand: return [.shorter, .summarize, .oneLine]
         case .summarize: return [.expand]
-        case .oneLine: return [.expand, .bulletPoints, .actionItems, .threeVersions]
-        case .bulletPoints: return [.oneLine, .actionItems]
-        case .actionItems: return [.oneLine, .threeVersions, .bulletPoints]
-        case .threeVersions: return [.oneLine, .actionItems, .explainChanges]
-        case .explainChanges: return [.threeVersions]
+        case .oneLine: return [.expand, .bulletPoints]
+        case .bulletPoints: return [.oneLine]
         default: return []
         }
     }
@@ -420,7 +389,7 @@ public enum WorkbenchPromptBuilder {
             }
         } else {
             lines.append("Apply all of these:")
-            lines.append(contentsOf: orderedOptions.map { "- \($0.instruction(for: request.goal))" })
+            lines.append(contentsOf: orderedOptions.map { "- \($0.instruction)" })
         }
 
         if let language = request.translateTo {
@@ -461,37 +430,18 @@ public enum WorkbenchPromptBuilder {
 
 // MARK: - Result parsing
 
-public struct WorkbenchVariant: Identifiable, Equatable, Sendable {
-    public let number: Int
-    public let label: String
-    public let text: String
-
-    public var id: Int { number }
-
-    public init(number: Int, label: String, text: String) {
-        self.number = number
-        self.label = label
-        self.text = text
-    }
-}
-
-/// Model output split into the text to use, optional versions, change notes and subject ideas.
+/// Model output split into the text to use, optional change notes and subject ideas.
 public struct WorkbenchResult: Equatable, Sendable {
     public var text: String
-    public var variants: [WorkbenchVariant]
     public var changeNotes: String?
     public var subjectIdeas: [String]
 
-    public var hasVariants: Bool { variants.count >= 2 }
-
     public init(
         text: String = "",
-        variants: [WorkbenchVariant] = [],
         changeNotes: String? = nil,
         subjectIdeas: [String] = []
     ) {
         self.text = text
-        self.variants = variants
         self.changeNotes = changeNotes
         self.subjectIdeas = subjectIdeas
     }
@@ -536,11 +486,9 @@ public enum WorkbenchResultParser {
         let mainText = main.joined(separator: "\n").trimmed
         let notes = changes.joined(separator: "\n").trimmed
         let ideas = subjects.map(cleanBullet).filter { !$0.isEmpty }
-        let variants = options.contains(.threeVersions) ? parseVariants(mainText) : []
 
         return WorkbenchResult(
             text: mainText,
-            variants: variants,
             changeNotes: notes.isEmpty ? nil : notes,
             subjectIdeas: ideas
         )
@@ -568,47 +516,6 @@ public enum WorkbenchResultParser {
             options: .regularExpression
         )
         return withoutBullet.trimmingCharacters(in: CharacterSet(charactersIn: " \t\"“”"))
-    }
-
-    private static func parseVariants(_ text: String) -> [WorkbenchVariant] {
-        let pattern = #"^[\s*#_>-]*Option\s*([1-9])\s*[:.\-–—)]+\s*(.*?)[\s*_]*$"#
-        guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else {
-            return []
-        }
-
-        var variants: [WorkbenchVariant] = []
-        var currentNumber: Int?
-        var currentLabel = ""
-        var buffer: [String] = []
-
-        func flush() {
-            if let number = currentNumber {
-                variants.append(
-                    WorkbenchVariant(
-                        number: number,
-                        label: currentLabel.isEmpty ? "Option \(number)" : currentLabel,
-                        text: buffer.joined(separator: "\n").trimmed
-                    )
-                )
-            }
-            buffer = []
-        }
-
-        for line in text.components(separatedBy: .newlines) {
-            let range = NSRange(line.startIndex..., in: line)
-            if let match = regex.firstMatch(in: line, options: [], range: range),
-               let numberRange = Range(match.range(at: 1), in: line),
-               let labelRange = Range(match.range(at: 2), in: line) {
-                flush()
-                currentNumber = Int(line[numberRange])
-                currentLabel = String(line[labelRange]).trimmingCharacters(in: CharacterSet(charactersIn: "*_: "))
-            } else {
-                buffer.append(line)
-            }
-        }
-        flush()
-
-        return variants.filter { !$0.text.isEmpty }
     }
 }
 

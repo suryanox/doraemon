@@ -82,20 +82,6 @@ struct MockAIServiceTests {
         }
     }
 
-    @Test("Prompt builder, demo model and parser agree on the three-versions format")
-    func threeVersionsRoundTrip() {
-        let request = WorkbenchRequest(
-            goal: .reply,
-            text: "Can you join on Friday?",
-            options: [.threeVersions]
-        )
-        let reply = MockAIService.demoReply(for: WorkbenchPromptBuilder.userPrompt(for: request))
-        let result = WorkbenchResultParser.parse(reply, options: [.threeVersions])
-
-        #expect(result.variants.map(\.label) == ["Short", "Warm", "Firm"])
-        #expect(result.variants.allSatisfy { $0.text.contains("Can you join on Friday?") })
-    }
-
     @Test("Prompt builder, demo model and parser agree on subject ideas and change notes")
     func extrasRoundTrip() {
         let request = WorkbenchRequest(

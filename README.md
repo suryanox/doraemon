@@ -9,8 +9,8 @@ rewrites it with Apple's free on-device model. Nothing leaves the phone.
 - **Write email**: turn rough notes into a ready-to-send email
 - **Reply**: paste a message you received and get a draft reply
 
-**Options**: fix grammar, clean up dictation, tone, shorter / expand / bullets / TL;DR, action items,
-three versions, explain changes, subject ideas, translate, and formats for WhatsApp, LinkedIn, Slack and more.
+**Options**: fix grammar, clean up dictation, tone, shorter / expand / bullets / TL;DR,
+explain changes, subject ideas, translate, and formats for WhatsApp, LinkedIn, Slack and more.
 
 **Reaching it from anywhere.** iOS doesn't allow floating overlays, so Doraemon comes to you instead:
 - **Polish with Doraemon**: select text in any app, tap Share, then *Polish with Doraemon* in the Actions list
