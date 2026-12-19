@@ -50,7 +50,7 @@ struct WorkbenchView: View {
 
 // MARK: - Options
 
-/// Every option group, one scrolling row of chips each.
+/// Every option group, with chips wrapping onto as many lines as they need.
 private struct OptionsPanel: View {
     @Bindable var viewModel: WorkbenchViewModel
 
@@ -73,20 +73,18 @@ private struct OptionGroupRow: View {
         if !options.isEmpty {
             VStack(alignment: .leading, spacing: 10) {
                 SectionLabel(text: group.title)
-                // One tidy scrolling row per group, instead of a wall of wrapped chips.
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        ForEach(options) { option in
-                            OptionChip(
-                                option: option,
-                                isOn: viewModel.selectedOptions.contains(option)
-                            ) {
-                                viewModel.toggle(option)
-                            }
+                // Chips wrap onto extra lines, so nothing is hidden off-screen.
+                FlowLayout(spacing: 8) {
+                    ForEach(options) { option in
+                        OptionChip(
+                            option: option,
+                            isOn: viewModel.selectedOptions.contains(option)
+                        ) {
+                            viewModel.toggle(option)
                         }
                     }
                 }
-                .scrollClipDisabled()
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
     }
