@@ -9,63 +9,67 @@ struct ResultContentView: View {
         let result = viewModel.parsedResult
 
         VStack(alignment: .leading, spacing: 14) {
-            if result.text.isEmpty && viewModel.isGenerating {
-                HStack(spacing: 10) {
-                    ProgressView()
-                    Text(viewModel.progressNote ?? "Working on it…")
-                        .foregroundStyle(.secondary)
-                }
-            } else if !result.text.isEmpty {
-                if viewModel.lastRunHighlightsChanges {
-                    Text(AttributedString.highlightingChanges(original: viewModel.lastRunInput, result: result.text))
-                        .font(.body)
-                        .textSelection(.enabled)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                } else {
-                    Text(result.text)
-                        .font(.body)
-                        .textSelection(.enabled)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-            }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    if result.text.isEmpty && viewModel.isGenerating {
+                        HStack(spacing: 10) {
+                            ProgressView()
+                            Text(viewModel.progressNote ?? "Working on it…")
+                                .foregroundStyle(.secondary)
+                        }
+                    } else if !result.text.isEmpty {
+                        if viewModel.lastRunHighlightsChanges {
+                            Text(AttributedString.highlightingChanges(original: viewModel.lastRunInput, result: result.text))
+                                .font(.body)
+                                .textSelection(.enabled)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        } else {
+                            Text(result.text)
+                                .font(.body)
+                                .textSelection(.enabled)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                    }
 
-            if !result.subjectIdeas.isEmpty {
-                subjectIdeas(result.subjectIdeas)
-            }
+                    if !result.subjectIdeas.isEmpty {
+                        subjectIdeas(result.subjectIdeas)
+                    }
 
-            if let notes = result.changeNotes {
-                DisclosureGroup("What changed", isExpanded: $showsChanges) {
-                    Text(notes)
+                    if let notes = result.changeNotes {
+                        DisclosureGroup("What changed", isExpanded: $showsChanges) {
+                            Text(notes)
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.top, 6)
+                        }
+                        .font(.subheadline.weight(.semibold))
+                    }
+
+                    if viewModel.lastRunHighlightsChanges, !viewModel.isGenerating, !result.text.isEmpty {
+                        let changed = WorkbenchDiff.changedWordCount(original: viewModel.lastRunInput, result: result.text)
+                        Label(
+                            changeSummary(changedWords: changed),
+                            systemImage: changed == 0 ? "checkmark.seal.fill" : "pencil.line"
+                        )
                         .font(.footnote)
                         .foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.top, 6)
+                    }
+
+                    if let error = viewModel.errorMessage {
+                        Label(error, systemImage: "exclamationmark.triangle.fill")
+                            .font(.footnote)
+                            .foregroundStyle(.red)
+                    }
                 }
-                .font(.subheadline.weight(.semibold))
-            }
-
-            if viewModel.lastRunHighlightsChanges, !viewModel.isGenerating, !result.text.isEmpty {
-                let changed = WorkbenchDiff.changedWordCount(original: viewModel.lastRunInput, result: result.text)
-                Label(
-                    changeSummary(changedWords: changed),
-                    systemImage: changed == 0 ? "checkmark.seal.fill" : "pencil.line"
-                )
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-            }
-
-            if let error = viewModel.errorMessage {
-                Label(error, systemImage: "exclamationmark.triangle.fill")
-                    .font(.footnote)
-                    .foregroundStyle(.red)
+                .frame(maxWidth: .infinity, alignment: .topLeading)
             }
 
             if !viewModel.isGenerating && !result.text.isEmpty {
-                Spacer(minLength: 0)
                 actions(for: result)
             }
         }
-        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
     private func subjectIdeas(_ ideas: [String]) -> some View {

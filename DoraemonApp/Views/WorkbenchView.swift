@@ -6,20 +6,18 @@ struct WorkbenchView: View {
     @State private var showsPolished = false
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 18) {
-                if viewModel.isOfflineDemo {
-                    DemoBanner { viewModel.setOfflineDemo(false) }
-                } else if let note = viewModel.unavailabilityNote {
-                    UnavailableBanner(message: note) { viewModel.setOfflineDemo(true) }
-                }
-
-                ComposerCardView(viewModel: viewModel, showsPolished: $showsPolished)
+        VStack(spacing: 18) {
+            if viewModel.isOfflineDemo {
+                DemoBanner { viewModel.setOfflineDemo(false) }
+            } else if let note = viewModel.unavailabilityNote {
+                UnavailableBanner(message: note) { viewModel.setOfflineDemo(true) }
             }
-            .padding(.horizontal, 16)
-            .padding(.top, 12)
-            .padding(.bottom, 24)
+
+            ComposerCardView(viewModel: viewModel, showsPolished: $showsPolished)
         }
+        .padding(.horizontal, 16)
+        .padding(.top, 12)
+        .padding(.bottom, 8)
         .scrollDismissesKeyboard(.interactively)
         .background { ScreenBackground() }
         .toolbar(.hidden, for: .navigationBar)

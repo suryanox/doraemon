@@ -17,12 +17,13 @@ struct ComposerCardView: View {
                     editor
                 }
             }
-            .frame(maxWidth: .infinity, minHeight: 320, alignment: .topLeading)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
 
             if !showsPolished {
                 toolsRow
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .padding(16)
         .doraemonCard()
         .overlay(
